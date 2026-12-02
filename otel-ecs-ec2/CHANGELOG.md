@@ -1,5 +1,12 @@
 # Changelog
 
+### v0.0.75 / 2026-12-02
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.143.11`.
+
+#### Changes from opentelemetry-collector 0.143.11:
+- [Change] Move preset-managed batching from the `batch` processor to exporter queues. The load-balancing and OTLP presets expose queue settings and default to byte-based batching with a 2 MiB cap. See the [batch preset migration guide](./UPGRADING.md#migrate-from-the-batch-preset).
+
 ### v0.0.74 / 2026-11-26
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.143.10`.
