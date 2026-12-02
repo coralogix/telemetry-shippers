@@ -203,8 +203,11 @@ resource "aws_autoscaling_group" "ecs" {
   vpc_zone_identifier = local.cluster_subnet_ids
 
   launch_template {
-    id      = aws_launch_template.ecs.id
-    version = "$Latest"
+    id = aws_launch_template.ecs.id
+    # Pin to the concrete latest_version (not "$Latest"): ASG instance refresh
+    # only triggers on a launch-template *version change*, and "$Latest" never
+    # changes — so enabling OBI or updating obi_config would never roll out.
+    version = aws_launch_template.ecs.latest_version
   }
 
   # The OBI sidecar config (/etc/obi/obi-config.yml) is written by launch-template
@@ -213,12 +216,12 @@ resource "aws_autoscaling_group" "ecs" {
   # ones never get the file and the new task revision starts a sidecar that
   # exits (OBI exits when its config file is missing).
   instance_refresh {
-    strategy = "Automatic"
+    strategy = "Rolling"
     preferences {
       min_healthy_percentage = 100
       instance_warmup        = 300
     }
-    triggers = ["launch_template"]
+    triggers = ["tag"]
   }
 
   tag {

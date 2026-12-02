@@ -88,7 +88,7 @@ obi-config:
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
 	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) --set global.domain=$(CORALOGIX_DOMAIN) --set opentelemetry-ebpf-instrumentation.enabled=true \
 		| $(YQ) eval -N 'select(.kind == "ConfigMap" and (.data | has("ebpf-instrument-config.yml"))) | .data["ebpf-instrument-config.yml"]' - \
-		| $(YQ) eval -N 'if (.filter | length) == 0 then del(.filter) else . end' - \
+		| $(YQ) eval -N 'with(.filter; select(length == 0) | del(.))' - \
 		> $(OBI_CONFIG_FILE)
 	@echo "Wrote $(OBI_CONFIG_FILE)"
 

@@ -13,6 +13,7 @@ OBI_CONFIG_FILE ?= $(CHART_PATH)/obi/obi-config.yaml
 EBPF_ENABLE_SET ?= --set opentelemetry-ebpf-profiler.enabled=true
 OBI_ENABLE_SET ?= --set opentelemetry-ebpf-instrumentation.enabled=true
 DOMAIN_SET ?= --set global.domain=$(CORALOGIX_DOMAIN)
+CORALOGIX_DOMAIN ?= eu1.coralogix.com
 
 HELM ?= helm
 YQ ?= yq
@@ -64,7 +65,7 @@ obi-config:
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
 	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(OBI_ENABLE_SET) \
 		| $(YQ) eval -N 'select(.kind == "ConfigMap" and (.data | has("ebpf-instrument-config.yml"))) | .data["ebpf-instrument-config.yml"]' - \
-		| $(YQ) eval -N 'if (.filter | length) == 0 then del(.filter) else . end' - \
+		| $(YQ) eval -N 'with(.filter; select(length == 0) | del(.))' - \
 		> $(OBI_CONFIG_FILE)
 	@echo "Wrote $(OBI_CONFIG_FILE)"
 
