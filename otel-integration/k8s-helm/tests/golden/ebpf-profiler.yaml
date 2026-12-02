@@ -15,7 +15,7 @@ metadata:
   name: coralogix-opentelemetry
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.11
+    helm.sh/chart: opentelemetry-agent-0.143.12
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -28,7 +28,7 @@ metadata:
   name: coralogix-opentelemetry-collector
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.143.11
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.12
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -41,7 +41,7 @@ metadata:
   name: coralogix-opentelemetry-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.11
+    helm.sh/chart: opentelemetry-agent-0.143.12
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -188,14 +188,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -217,13 +217,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
       coralogix/resource_catalog:
         application_name: resource
         domain: eu2.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -250,7 +250,7 @@ data:
           non_identifying_attributes:
             cx.agent.type: agent
             cx.cluster.name: 'golden-render'
-            helm.chart.opentelemetry-agent.version: 0.143.11
+            helm.chart.opentelemetry-agent.version: 0.143.12
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -1130,7 +1130,7 @@ metadata:
   name: coralogix-opentelemetry-collector
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.143.11
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.12
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -1152,14 +1152,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -1181,13 +1181,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
       coralogix/resource_catalog:
         application_name: resource
         domain: eu2.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.390
+            X-Coralogix-Distribution: helm-otel-integration/0.0.391
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -1215,7 +1215,7 @@ data:
           non_identifying_attributes:
             cx.agent.type: cluster-collector
             cx.cluster.name: 'golden-render'
-            helm.chart.opentelemetry-cluster-collector.version: 0.143.11
+            helm.chart.opentelemetry-cluster-collector.version: 0.143.12
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -1831,7 +1831,7 @@ kind: ClusterRole
 metadata:
   name: coralogix-opentelemetry-agent
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.11
+    helm.sh/chart: opentelemetry-agent-0.143.12
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -1859,7 +1859,7 @@ kind: ClusterRole
 metadata:
   name: coralogix-opentelemetry-collector
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.143.11
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.12
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -1953,7 +1953,7 @@ kind: ClusterRoleBinding
 metadata:
   name: coralogix-opentelemetry-agent
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.11
+    helm.sh/chart: opentelemetry-agent-0.143.12
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -1973,7 +1973,7 @@ kind: ClusterRoleBinding
 metadata:
   name: coralogix-opentelemetry-collector
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.143.11
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.12
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -1994,7 +1994,7 @@ metadata:
   name: coralogix-opentelemetry-collector
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.143.11
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.12
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -2120,7 +2120,7 @@ metadata:
   name: coralogix-opentelemetry-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.11
+    helm.sh/chart: opentelemetry-agent-0.143.12
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -2136,7 +2136,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 13f10ce0e42e47e4b483f1b9d9e22cba7492c3cdd5800948d6d24998b7f5ca6c
+        checksum/config: df238d027d8c7d8d219f2c24bf61a2190f2827676e3d1704fb6e277935deeb82
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: render-check
@@ -2307,7 +2307,7 @@ metadata:
   name: coralogix-opentelemetry-collector
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.143.11
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.12
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -2325,7 +2325,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: c07a1cad1aadc203a37502be2e01214e27aef7ad2ded5a899929ba3ad00fd093
+        checksum/config: 1de0a911541a5dbd530d3d5b54aa9bf8be46b18cc9898530ab0e61fab77b79df
 
       labels:
         app.kubernetes.io/name: opentelemetry-cluster-collector
