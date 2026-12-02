@@ -138,14 +138,14 @@ exporters:
         timeout: 10s
     logs:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.75
     metrics:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.75
     private_key: ${env:CORALOGIX_PRIVATE_KEY}
     profiles:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.75
         x-coralogix-ingress: otlp/v1.10.0
     sending_queue:
       batch:
@@ -165,13 +165,13 @@ exporters:
     timeout: 30s
     traces:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.75
   coralogix/resource_catalog:
     application_name: resource
     domain: eu1.coralogix.com
     logs:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.75
         x-coralogix-ingress: metadata-as-otlp-logs/v1
     private_key: ${CORALOGIX_PRIVATE_KEY}
     sending_queue:
@@ -197,7 +197,7 @@ extensions:
         cx.agent.type: agent
         cx.cluster.name: ''
         cx.provider.name: aws
-        helm.chart.opentelemetry-agent.version: 0.143.10
+        helm.chart.opentelemetry-agent.version: 0.143.11
     capabilities:
       accepts_restart_command: false
     reports_raw_config: true
@@ -212,10 +212,6 @@ extensions:
   zpages:
     endpoint: localhost:55679
 processors:
-  batch:
-    send_batch_max_size: 2048
-    send_batch_size: 1024
-    timeout: 1s
   ecsattributes/container-logs:
     container_id:
       sources:
@@ -713,7 +709,6 @@ service:
       - ecsattributes/container-logs
       - resource/metadata
       - transform/reduce
-      - batch
       receivers:
       - file_log
       - otlp
@@ -739,7 +734,6 @@ service:
       - transform/spanmetrics
       - transform/reduce
       - transform/prometheus
-      - batch
       receivers:
       - host_metrics
       - spanmetrics
@@ -754,7 +748,6 @@ service:
       processors:
       - memory_limiter
       - transform/spanmetrics
-      - batch
       receivers:
       - spanmetrics/compact
     metrics/db_compact:
@@ -763,7 +756,6 @@ service:
       processors:
       - memory_limiter
       - transform/spanmetrics
-      - batch
       receivers:
       - spanmetrics/db_compact
     traces:
@@ -783,7 +775,6 @@ service:
       - redaction/spanname
       - transform/reduce
       - transform/semconv
-      - batch
       receivers:
       - jaeger
       - zipkin
@@ -793,7 +784,6 @@ service:
       - spanmetrics/compact
       processors:
       - transform/compact
-      - batch
       receivers:
       - forward/compact
     traces/db:
@@ -802,7 +792,6 @@ service:
       processors:
       - filter/db_spanmetrics
       - transform/db
-      - batch
       receivers:
       - forward/db
     traces/db_compact:
@@ -811,7 +800,6 @@ service:
       processors:
       - filter/db_compact_spanmetrics
       - transform/db_compact
-      - batch
       receivers:
       - forward/db_compact
   telemetry:

@@ -2,6 +2,13 @@
 
 ## otel-linux-standalone
 
+### v0.0.79 / 2026-12-02
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.11
+
+#### Changes from opentelemetry-collector 0.143.11:
+- [Change] Move preset-managed batching from the `batch` processor to exporter queues. The load-balancing and OTLP presets expose queue settings and default to byte-based batching with a 2 MiB cap. See the [batch preset migration guide](https://github.com/coralogix/opentelemetry-helm-charts/blob/5b992aa7eee5b1e2ea0f22e2b4bb3da6156a7181/charts/opentelemetry-collector/UPGRADING.md#migrate-from-the-batch-preset).
+
 ### v0.0.78 / 2026-11-26
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.143.10

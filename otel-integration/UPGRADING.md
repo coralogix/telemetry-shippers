@@ -8,6 +8,16 @@ When upgrading to new collector version please check OpenTelemetry collector rel
 - https://github.com/open-telemetry/opentelemetry-collector/releases
 - https://github.com/open-telemetry/opentelemetry-collector-contrib/releases
 
+## v0.0.389 to v0.0.390
+
+### Migrate from the batch preset
+
+The Collector now batches in exporter queues. Remove `presets.batch` from your Collector overrides.
+If a custom pipeline references a `batch` processor that the preset used to create, remove that reference and configure batching on the pipeline's exporter.
+
+Coralogix and Resource Catalog already have byte-based queue batching. For load balancing and OTLP, use `presets.loadBalancing.sendingQueue.batch` or `presets.otlpExporter.sendingQueue.batch` under the relevant Collector alias.
+The [Collector migration guide](https://github.com/coralogix/opentelemetry-helm-charts/blob/5b992aa7eee5b1e2ea0f22e2b4bb3da6156a7181/charts/opentelemetry-collector/UPGRADING.md#migrate-from-the-batch-preset) shows how to move item limits and timeouts, including for custom exporters.
+
 ## v0.0.247 to v0.0.248
 
 The `kubernetesExtraMetrics` preset has been split into two separate presets:

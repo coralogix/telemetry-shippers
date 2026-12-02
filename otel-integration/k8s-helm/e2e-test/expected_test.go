@@ -40,7 +40,6 @@ var expectedResourceScopeNames = map[string]bool{
 	"spanmetricsconnector": false,
 
 	"go.opentelemetry.io/collector/exporter/exporterhelper":          false,
-	"go.opentelemetry.io/collector/processor/batchprocessor":         false,
 	"go.opentelemetry.io/collector/receiver/receiverhelper":          false,
 	"go.opentelemetry.io/collector/processor/memorylimiterprocessor": false,
 	"go.opentelemetry.io/collector/processor/processorhelper":        false,
@@ -449,9 +448,6 @@ var expectedMetrics map[string]bool = map[string]bool{
 	"otelcol_processor_accepted_metric_points":                  false,
 	"otelcol_processor_accepted_log_records":                    false,
 	"otelcol_processor_accepted_spans":                          false,
-	"otelcol_processor_batch_batch_send_size":                   false,
-	"otelcol_processor_batch_metadata_cardinality":              false,
-	"otelcol_processor_batch_timeout_trigger_send":              false,
 	"otelcol_processor_filter_datapoints.filtered":              false,
 	"otelcol_processor_filter_spans.filtered_ratio":             false,
 	"otelcol_processor_groupbytrace_conf_num_traces_ratio":      false,
@@ -519,11 +515,11 @@ var expectedMetrics map[string]bool = map[string]bool{
 }
 
 var optionalExpectedMetrics = map[string]bool{
-	"otelcol_deltatocumulative_datapoints":            false,
-	"delta_to_cumulative_e2e_counter":                 false,
-	"otelcol_processor_batch_batch_size_trigger_send": false,
+	"otelcol_deltatocumulative_datapoints": false,
+	"delta_to_cumulative_e2e_counter":      false,
 	// Exporter queue metrics are version/config dependent and may not be emitted.
-	"otelcol_exporter_queue_batch_send_size": false,
+	"otelcol_exporter_queue_batch_send_size":       false,
+	"otelcol_exporter_queue_batch_send_size_bytes": false,
 	// Added in collector 0.152.0 via exporterhelper in-flight telemetry.
 	"otelcol_exporter_in_flight_requests": false,
 	// Added in newer collector versions (0.145.0+): internal k8s pod association metric.
