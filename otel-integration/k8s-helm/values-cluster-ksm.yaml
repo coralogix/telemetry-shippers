@@ -32,7 +32,6 @@ opentelemetry-cluster-collector:
             - resourcedetection/env
             - resourcedetection/region
             - memory_limiter
-            - batch
           receivers:
             - otlp
             - prometheus
