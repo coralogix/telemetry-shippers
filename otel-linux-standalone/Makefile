@@ -27,6 +27,7 @@ TELEMETRYGEN_VERSION ?= v0.137.0
 TELEMETRYGEN_GO_VERSION ?= 1.24.0
 CORALOGIX_API_KEY ?= $(API_KEY)
 ENABLE_OBI ?= false
+CORALOGIX_DOMAIN ?= eu1.coralogix.com
 OBI_VERSION ?= v0.10.0
 OBI_CONTEXT_PROPAGATION ?= headers,tcp
 
@@ -72,7 +73,7 @@ otel-config:
 	@command -v $(YQ) >/dev/null 2>&1 || { echo "Error: yq not found in PATH" >&2; exit 1; }
 	@mkdir -p $(OUTPUT_DIR)
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) \
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) --set global.domain=$(CORALOGIX_DOMAIN) \
 		| $(YQ) eval -r 'select(.kind == "ConfigMap") | .data.relay' - > $(OTEL_CONFIG_FILE)
 	@echo "Wrote $(OTEL_CONFIG_FILE)"
 
@@ -85,9 +86,10 @@ obi-config:
 	@command -v $(YQ) >/dev/null 2>&1 || { echo "Error: yq not found in PATH" >&2; exit 1; }
 	@mkdir -p $(dir $(OBI_CONFIG_FILE))
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) --set opentelemetry-ebpf-instrumentation.enabled=true \
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) --set global.domain=$(CORALOGIX_DOMAIN) --set opentelemetry-ebpf-instrumentation.enabled=true \
 		| $(YQ) eval -N 'select(.kind == "ConfigMap" and (.data | has("ebpf-instrument-config.yml"))) | .data["ebpf-instrument-config.yml"]' - \
-		| $(YQ) eval 'del(.filter)' - > $(OBI_CONFIG_FILE)
+		| $(YQ) eval -N 'if (.filter | length) == 0 then del(.filter) else . end' - \
+		> $(OBI_CONFIG_FILE)
 	@echo "Wrote $(OBI_CONFIG_FILE)"
 
 validate-config: otel-config

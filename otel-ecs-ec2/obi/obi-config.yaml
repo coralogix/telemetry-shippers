@@ -10,6 +10,7 @@ discovery:
     - exe_path: '*ebpf-instrument*'
     - exe_path: '*otelcol*'
     - exe_path: '*obi*'
+    - exe_path: '*cdot*'
   instrument:
     - open_ports: 1-65535
 ebpf:
@@ -57,4 +58,4 @@ otel_traces_export:
   endpoint: http://127.0.0.1:4317
 prometheus_export:
   path: /metrics
-  port: 9090
+  port: 0

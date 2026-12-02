@@ -133,12 +133,7 @@ variable "obi_context_propagation" {
 }
 
 variable "obi_config_path" {
-  description = "Path to the rendered OBI configuration file (obi/obi-config.yaml)."
+  description = "Path to the rendered OBI configuration file (obi/obi-config.yaml). Required when enable_obi is true (enforced by a lifecycle precondition so Terraform < 1.9 works)."
   type        = string
   default     = ""
-
-  validation {
-    condition     = !var.enable_obi || var.obi_config_path != ""
-    error_message = "When enable_obi is true, obi_config_path must be set (for example to the rendered obi/obi-config.yaml)."
-  }
 }

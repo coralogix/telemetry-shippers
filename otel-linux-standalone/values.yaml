@@ -206,9 +206,15 @@ opentelemetry-ebpf-instrumentation:
         endpoint: "http://127.0.0.1:4317"
       otel_metrics_export:
         endpoint: "http://127.0.0.1:4318"
-      # Drop the Kubernetes-only config from the subchart defaults. The subchart's
-      # k8s network `filter` cannot be removed via values (Helm won't overwrite a
-      # table with null), so it is stripped in `make obi-config`.
+      # Prometheus listener has no consumer on a bare host/ECS task, and OBI
+      # SIGINTs itself if the port is taken — disable it (port 0 = off).
+      prometheus_export:
+        port: 0
+      # Drop the Kubernetes-only network filter from the subchart defaults
+      # (nulling the sub-table works on Helm 3.14+/4.x and keeps any operator
+      # supplied filter keys, so `make obi-config` no longer needs `del(.filter)`).
+      filter:
+        network: null
       attributes:
         kubernetes:
           enable: false

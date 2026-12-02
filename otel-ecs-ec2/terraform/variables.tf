@@ -10,9 +10,9 @@ variable "cluster_name" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for ECS capacity"
+  description = "EC2 instance type for ECS capacity (default sized for OBI's eBPF memory needs: 2 GiB task on a t3.medium)"
   type        = string
-  default     = "t3.micro"
+  default     = "t3.medium"
 }
 
 variable "desired_capacity" {
@@ -58,9 +58,9 @@ variable "image_version" {
 }
 
 variable "memory" {
-  description = "Memory (MiB) assigned to the OTEL agent task"
+  description = "Memory (MiB) assigned to the OTEL agent task. 2048 recommended when OBI is enabled (256 MiB OOM-kills the OBI sidecar)."
   type        = number
-  default     = 256
+  default     = 2048
 }
 
 variable "task_execution_role_arn" {

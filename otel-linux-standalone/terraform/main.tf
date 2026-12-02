@@ -138,6 +138,13 @@ resource "aws_instance" "otel" {
   user_data                   = local.user_data
   user_data_replace_on_change = true
 
+  lifecycle {
+    precondition {
+      condition     = !var.enable_obi || var.obi_config_path != ""
+      error_message = "When enable_obi is true, obi_config_path must be set (for example to the rendered obi/obi-config.yaml)."
+    }
+  }
+
   tags = merge(local.common_tags, {
     Name = "${local.name_prefix}-ec2"
   })

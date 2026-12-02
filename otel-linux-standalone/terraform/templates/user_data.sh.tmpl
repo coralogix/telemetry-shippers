@@ -241,7 +241,6 @@ for svc in demo-logger.service demo-mysql-metrics.service demo-backend-metrics.s
   systemctl is-active --quiet "$svc"
 done
 %{ endif }
-
 %{ if enable_obi }
 # ---------------------------------------------------------------------------
 # OpenTelemetry eBPF Instrumentation (OBI)
@@ -312,7 +311,6 @@ fi
 systemctl status obi.service --no-pager || true
 journalctl -u obi.service -n 30 --no-pager || true
 %{ endif }
-
 %{ if enable_telemetrygen }
 # Install telemetrygen alongside the collector for local traffic generation
 apt-get install -y git tar

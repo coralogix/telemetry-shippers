@@ -66,6 +66,13 @@ locals {
     image      = "${var.obi_image}:${var.obi_image_version}"
     essential  = false
     privileged = true
+    # Restart the sidecar if it exits after task start (ECS restart policies are
+    # opt-in; without this a crashed OBI stays down until the task recycles).
+    restartPolicy = {
+      enabled       = true
+      retries       = 3
+      restartPeriod = 30
+    }
     environment = concat([
       {
         name  = "OTEL_EBPF_CONFIG_PATH"
@@ -200,6 +207,20 @@ resource "aws_autoscaling_group" "ecs" {
     version = "$Latest"
   }
 
+  # The OBI sidecar config (/etc/obi/obi-config.yml) is written by launch-template
+  # user-data. Without an instance refresh, enabling OBI (or changing obi_config)
+  # on an already-applied cluster only affects newly launched instances — existing
+  # ones never get the file and the new task revision starts a sidecar that
+  # exits (OBI exits when its config file is missing).
+  instance_refresh {
+    strategy = "Automatic"
+    preferences {
+      min_healthy_percentage = 100
+      instance_warmup        = 300
+    }
+    triggers = ["launch_template"]
+  }
+
   tag {
     key                 = "Name"
     value               = "${var.cluster_name}-ecs"
@@ -291,9 +312,12 @@ resource "aws_ecs_task_definition" "coralogix_otel_agent" {
     host_path = "/sys/kernel/tracing"
   }
 
-  volume {
-    name      = "obi-config"
-    host_path = "/etc/obi"
+  dynamic "volume" {
+    for_each = var.enable_obi ? [1] : []
+    content {
+      name      = "obi-config"
+      host_path = "/etc/obi"
+    }
   }
 
   container_definitions = jsonencode(concat([

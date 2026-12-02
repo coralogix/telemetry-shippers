@@ -12,6 +12,7 @@ MANIFEST_EBPF_FILE ?= $(OUTPUT_DIR)/manifest-ebpf.yaml
 OBI_CONFIG_FILE ?= $(CHART_PATH)/obi/obi-config.yaml
 EBPF_ENABLE_SET ?= --set opentelemetry-ebpf-profiler.enabled=true
 OBI_ENABLE_SET ?= --set opentelemetry-ebpf-instrumentation.enabled=true
+DOMAIN_SET ?= --set global.domain=$(CORALOGIX_DOMAIN)
 
 HELM ?= helm
 YQ ?= yq
@@ -26,9 +27,9 @@ otel-config:
 	@command -v $(YQ) >/dev/null 2>&1 || { echo "Error: yq not found in PATH" >&2; exit 1; }
 	@mkdir -p $(OUTPUT_DIR)
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) \
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(DOMAIN_SET) \
 		| $(YQ) eval -r 'select(.kind == "ConfigMap") | .metadata.name'
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) \
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(DOMAIN_SET) \
 		| $(YQ) eval -r 'select(.kind == "ConfigMap") | .data.relay' - > $(OTEL_CONFIG_FILE)
 	@echo "Wrote $(OTEL_CONFIG_FILE)"
 
@@ -63,7 +64,8 @@ obi-config:
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
 	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(OBI_ENABLE_SET) \
 		| $(YQ) eval -N 'select(.kind == "ConfigMap" and (.data | has("ebpf-instrument-config.yml"))) | .data["ebpf-instrument-config.yml"]' - \
-		| $(YQ) eval 'del(.filter)' - > $(OBI_CONFIG_FILE)
+		| $(YQ) eval -N 'if (.filter | length) == 0 then del(.filter) else . end' - \
+		> $(OBI_CONFIG_FILE)
 	@echo "Wrote $(OBI_CONFIG_FILE)"
 
 # Render full Helm manifest with eBPF profiler enabled via --set
