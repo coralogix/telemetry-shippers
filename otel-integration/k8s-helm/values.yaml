@@ -406,15 +406,6 @@ opentelemetry-agent:
     pprof:
       enabled: true
 
-    # Configuration for the batch processor.
-    # Adds the batch processor to the logs, metrics, and traces pipelines.
-    # See https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/batchprocessor for details on the processor.
-    batch:
-      enabled: true
-      # sendBatchSize: 1024
-      # sendBatchMaxSize: 2048
-      # timeout: "1s"
-
     # Configures the collector to export data to Coralogix.
     coralogixExporter:
       enabled: true
@@ -645,15 +636,6 @@ opentelemetry-cluster-collector:
     pprof:
       enabled: true
 
-    # Configuration for the batch processor.
-    # Adds the batch processor to the logs, metrics, and traces pipelines.
-    # See https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/batchprocessor for details on the processor.
-    batch:
-      enabled: true
-      # sendBatchSize: 1024
-      # sendBatchMaxSize: 2048
-      # timeout: "1s"
-
     # Configures the collector to export data to Coralogix.
     coralogixExporter:
       enabled: true
@@ -859,15 +841,6 @@ opentelemetry-gateway:
     pprof:
       enabled: true
 
-    # Configuration for the batch processor.
-    # Adds the batch processor to the logs, metrics, and traces pipelines.
-    # See https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/batchprocessor for details on the processor.
-    batch:
-      enabled: true
-      # sendBatchSize: 1024
-      # sendBatchMaxSize: 2048
-      # timeout: "1s"
-
     # Configures the collector to export data to Coralogix.
     coralogixExporter:
       enabled: true
@@ -956,15 +929,6 @@ opentelemetry-receiver:
       enabled: true
       pipeline: "none"
 
-    # Configuration for the batch processor.
-    # Adds the batch processor to the logs, metrics, and traces pipelines.
-    # See https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/batchprocessor for details on the processor.
-    batch:
-      enabled: true
-      # sendBatchSize: 1024
-      # sendBatchMaxSize: 2048
-      # timeout: "1s"
-
     # Configures the collector to expose zPages for debugging.
     # Reference: https://github.com/open-telemetry/opentelemetry-collector/tree/main/extension/zpagesextension
     zpages:
@@ -1001,7 +965,6 @@ opentelemetry-receiver:
             - memory_limiter
             - resourcedetection/env
             - resourcedetection/region
-            - batch
           receivers:
             - prometheus
         metrics:
@@ -1183,13 +1146,6 @@ opentelemetry-agent-eks-fargate:
       enabled: true
       privateKey: ${env:CORALOGIX_PRIVATE_KEY}
 
-    # Configuration for the batch processor.
-    # Adds the batch processor to the logs, metrics, and traces pipelines.
-    # See https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/batchprocessor for details on the processor.
-    batch:
-      enabled: true
-      timeout: "60s"
-
     # Configures EKS Fargate specific collection
     eksFargate:
       monitoringCollector: false
@@ -1280,13 +1236,6 @@ opentelemetry-agent-eks-fargate-monitoring:
     coralogixExporter:
       enabled: true
       privateKey: ${env:CORALOGIX_PRIVATE_KEY}
-
-    # Configuration for the batch processor.
-    # Adds the batch processor to the logs, metrics, and traces pipelines.
-    # See https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/batchprocessor for details on the processor.
-    batch:
-      enabled: true
-      timeout: "60s"
 
     # Configures EKS Fargate monitoring collector
     eksFargate:

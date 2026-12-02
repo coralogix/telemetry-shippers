@@ -1840,20 +1840,11 @@ Beware that using lower interval will result in more metric data points being se
 
 ### About batch sizing
 
-[Batch processor](https://github.com/open-telemetry/opentelemetry-collector/tree/main/processor/batchprocessor) ensures that the telemetry being sent to Coralogix backend is batched into bigger requests, ensuring lower networking overhead and better performance. The batching processor is enabled by default and we strongly recommend to use it. By default, the `otel-integration` chart uses the following recommended settings for batch processors in all collectors:
+The Coralogix, Resource Catalog, load-balancing, and OTLP exporter presets batch in their sending queues.
+Their byte-based defaults are a 1 MiB send threshold, a 2 MiB maximum batch, and a 250 ms flush timeout.
+Set `sendingQueue.batch` in the relevant exporter preset to change those settings.
 
-```yaml
-    batch:
-      send_batch_size: 1024
-      send_batch_max_size: 2048
-      timeout: "1s"
-```
-
-These settings imposes a hard limit of 2048 units (spans, metrics, logs) on the batch size, ensuring a balance between the recommended size of the batches and networking overhead.
-
-You may adjust these settings according to your needs, but when configuring the batch processor by yourself, it is important to be mindful of the size limites imposed by the Coraloigx endpoints (currently **max. 10 MB** after decompression - see [documentation](https://coralogix.com/docs/opentelemetry/#limits--quotas)).
-
-More information on how to configure the batch processor can be found [here](https://github.com/open-telemetry/opentelemetry-collector/tree/main/processor/batchprocessor#batch-processor).
+For upgrades, follow the [batch preset migration guide](https://github.com/coralogix/opentelemetry-helm-charts/blob/5b992aa7eee5b1e2ea0f22e2b4bb3da6156a7181/charts/opentelemetry-collector/UPGRADING.md#migrate-from-the-batch-preset).
 
 ### About span metrics
 

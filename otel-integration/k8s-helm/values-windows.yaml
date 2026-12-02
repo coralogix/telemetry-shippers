@@ -203,14 +203,6 @@ opentelemetry-agent-windows:
     # Adds the statsd receiver to the metrics pipeline.
     statsdReceiver:
       enabled: true
-    # Configuration for the batch processor.
-    # Adds the batch processor to the logs, metrics, and traces pipelines.
-    # See https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/batchprocessor for details on the processor.
-    batch:
-      enabled: true
-      # sendBatchSize: 1024
-      # sendBatchMaxSize: 2048
-      # timeout: "1s"
     # Configures resource detection processors to add system and environment information.
     # Also configures volumes and volume mounts for the collector.
     resourceDetection:

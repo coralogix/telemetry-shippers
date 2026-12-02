@@ -115,6 +115,12 @@ opentelemetry-agent-windows:
       enabled: true
       routingKey: "traceID"
       hostname: coralogix-opentelemetry-gateway
+      sendingQueue:
+        batch:
+          sizer: items
+          minSize: 1024
+          maxSize: 2048
+          flushTimeout: 1s
 
   config:
     extensions:
@@ -153,10 +159,6 @@ opentelemetry-agent-windows:
               - targets:
                   - ${env:MY_POD_IP}:8888
     processors:
-      batch:
-        send_batch_size: 1024
-        send_batch_max_size: 2048
-        timeout: "1s"
       resourcedetection/env:
         detectors: ["system", "env"]
         timeout: 2s
@@ -189,6 +191,13 @@ opentelemetry-agent-windows:
     exporters:
       coralogix:
         timeout: "30s"
+        sending_queue:
+          enabled: true
+          batch:
+            sizer: items
+            min_size: 1024
+            max_size: 2048
+            flush_timeout: 1s
         private_key: "${env:CORALOGIX_PRIVATE_KEY}"
         domain: "{{ .Values.global.domain }}"
         application_name: "{{ .Values.global.defaultApplicationName }}"
@@ -225,7 +234,6 @@ opentelemetry-agent-windows:
             - resourcedetection/env
             - resourcedetection/region
             - memory_limiter
-            - batch
           receivers:
             - otlp
             - prometheus
@@ -239,7 +247,6 @@ opentelemetry-agent-windows:
             - resourcedetection/env
             - resourcedetection/region
             - memory_limiter
-            - batch
           receivers:
             - otlp
             - zipkin
@@ -251,7 +258,6 @@ opentelemetry-agent-windows:
             - k8sattributes
             - resourcedetection/env
             - resourcedetection/region
-            - batch
           receivers:
             - otlp
   tolerations:
