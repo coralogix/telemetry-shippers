@@ -138,14 +138,14 @@ exporters:
         timeout: 10s
     logs:
       headers:
-        X-Coralogix-Distribution: helm-otel-standalone/0.0.54
+        X-Coralogix-Distribution: helm-otel-standalone/0.0.78
     metrics:
       headers:
-        X-Coralogix-Distribution: helm-otel-standalone/0.0.54
+        X-Coralogix-Distribution: helm-otel-standalone/0.0.78
     private_key: ${env:CORALOGIX_PRIVATE_KEY}
     profiles:
       headers:
-        X-Coralogix-Distribution: helm-otel-standalone/0.0.54
+        X-Coralogix-Distribution: helm-otel-standalone/0.0.78
         x-coralogix-ingress: otlp/v1.10.0
     sending_queue:
       batch:
@@ -164,13 +164,13 @@ exporters:
     timeout: 30s
     traces:
       headers:
-        X-Coralogix-Distribution: helm-otel-standalone/0.0.54
+        X-Coralogix-Distribution: helm-otel-standalone/0.0.78
   coralogix/resource_catalog:
     application_name: resource
     domain: eu1.coralogix.com
     logs:
       headers:
-        X-Coralogix-Distribution: helm-otel-standalone/0.0.54
+        X-Coralogix-Distribution: helm-otel-standalone/0.0.78
         x-coralogix-ingress: metadata-as-otlp-logs/v1
     private_key: ${CORALOGIX_PRIVATE_KEY}
     sending_queue:
@@ -194,7 +194,10 @@ extensions:
       include_resource_attributes: true
       non_identifying_attributes:
         cx.agent.type: standalone
-        helm.chart.opentelemetry-agent.version: 0.136.5
+        helm.chart.opentelemetry-agent.version: 0.143.10
+    capabilities:
+      accepts_restart_command: false
+    reports_raw_config: true
     server:
       http:
         endpoint: https://ingress.eu1.coralogix.com/opamp/v1
@@ -288,8 +291,7 @@ processors:
     trace_statements:
     - context: resource
       statements:
-      - keep_keys(resource.attributes, ["service.name", "k8s.cluster.name", "host.name",
-        "deployment.environment.name"])
+      - keep_keys(resource.attributes, ["service.name","service.namespace","cx.cluster.name","k8s.cluster.name","host.name","deployment.environment.name","deployment.environment.type"])
   transform/db:
     error_mode: silent
     trace_statements:
@@ -301,8 +303,7 @@ processors:
     trace_statements:
     - context: resource
       statements:
-      - keep_keys(resource.attributes, ["service.name", "k8s.cluster.name", "host.name",
-        "deployment.environment.name"])
+      - keep_keys(resource.attributes, ["service.name","service.namespace","cx.cluster.name","k8s.cluster.name","host.name","deployment.environment.name","deployment.environment.type"])
     - context: span
       statements:
       - set(attributes["db.system"], attributes["db.system.name"]) where attributes["db.system.name"]
@@ -579,6 +580,19 @@ processors:
       - set(span.attributes["http.response.status_code"], span.attributes["http.status_code"])
         where span.attributes["http.response.status_code"] == nil and span.attributes["http.status_code"]
         != nil
+      - set(span.cache["rpc_status"], span.attributes["rpc.response.status_code"])
+        where span.attributes["rpc.response.status_code"] != nil
+      - set(span.cache["rpc_status"], span.attributes["rpc.status_code"]) where span.attributes["rpc.status_code"]
+        != nil
+      - 'set(span.cache["grpc_codes"], {"OK": 0, "CANCELLED": 1, "UNKNOWN": 2, "INVALID_ARGUMENT":
+        3, "DEADLINE_EXCEEDED": 4, "NOT_FOUND": 5, "ALREADY_EXISTS": 6, "PERMISSION_DENIED":
+        7, "RESOURCE_EXHAUSTED": 8, "FAILED_PRECONDITION": 9, "ABORTED": 10, "OUT_OF_RANGE":
+        11, "UNIMPLEMENTED": 12, "INTERNAL": 13, "UNAVAILABLE": 14, "DATA_LOSS": 15,
+        "UNAUTHENTICATED": 16}) where span.cache["rpc_status"] != nil'
+      - set(span.attributes["rpc.grpc.status_code"], span.cache["grpc_codes"][span.cache["rpc_status"]])
+        where span.attributes["rpc.grpc.status_code"] == nil and span.cache["rpc_status"]
+        != nil and (span.attributes["rpc.system"] == "grpc" or span.attributes["rpc.system.name"]
+        == "grpc") and span.cache["grpc_codes"][span.cache["rpc_status"]] != nil
   transform/spanmetrics:
     error_mode: silent
     metric_statements:
@@ -593,14 +607,36 @@ processors:
       - set(datapoint.attributes["status.code"], "STATUS_CODE_UNSET") where datapoint.attributes["status.code"]
         == nil and instrumentation_scope.name == "spanmetricsconnector" and (datapoint.attributes["otel.status_code"]
         == "UNSET" or datapoint.attributes["otel.status_code"] == nil)
+    trace_statements:
+    - context: resource
+      statements:
+      - set(resource.attributes["service.namespace"], resource.attributes["k8s.namespace.name"])
+        where resource.attributes["service.namespace"] == nil and resource.attributes["k8s.namespace.name"]
+        != nil
+      - set(resource.attributes["cx.cluster.name"], resource.attributes["k8s.cluster.name"])
+        where resource.attributes["cx.cluster.name"] == nil and resource.attributes["k8s.cluster.name"]
+        != nil
+      - set(resource.attributes["cx.cluster.name"], resource.attributes["aws.ecs.cluster.name"])
+        where resource.attributes["cx.cluster.name"] == nil and resource.attributes["aws.ecs.cluster.name"]
+        != nil
+      - set(resource.attributes["cx.cluster.name"], resource.attributes["aws.ecs.cluster.arn"])
+        where resource.attributes["cx.cluster.name"] == nil and resource.attributes["aws.ecs.cluster.arn"]
+        != nil
 receivers:
-  hostmetrics:
+  host_metrics:
     collection_interval: 10s
     root_path: /
     scrapers:
       cpu:
         metrics:
+          system.cpu.time:
+            attributes:
+            - cpu
+            - state
           system.cpu.utilization:
+            attributes:
+            - cpu
+            - state
             enabled: true
       disk: null
       filesystem:
@@ -697,7 +733,7 @@ service:
       - resourcedetection/region
       - transform/entity-event
       receivers:
-      - hostmetrics
+      - host_metrics
     metrics:
       exporters:
       - coralogix
@@ -711,7 +747,7 @@ service:
       - transform/prometheus
       - batch
       receivers:
-      - hostmetrics
+      - host_metrics
       - spanmetrics
       - spanmetrics/db
       - prometheus

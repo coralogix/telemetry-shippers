@@ -125,11 +125,21 @@ This option creates a storage directory at `C:\ProgramData\OpenTelemetry\Collect
 
 Supervisor mode enables remote configuration management through Coralogix [Fleet Management](https://coralogix.com/docs/user-guides/fleet-management/overview/).
 
+The generated config enables Collector package upgrades by default for Coralogix Supervisor 0.162.0 or later downloaded by the installer. Use `-DisablePackageUpgrades` to opt out. With a local Supervisor MSI, you can set `accepts_packages: true` under `capabilities` in a custom config passed to `-SupervisorOpampConfig`.
+
 ### Basic Installation
 
 ```powershell
 $u='https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.ps1'; $f="$env:TEMP\coralogix-otel-collector.ps1"; Invoke-WebRequest -Uri $u -OutFile $f -UseBasicParsing; $env:CORALOGIX_DOMAIN='<your-domain>'; $env:CORALOGIX_PRIVATE_KEY='<your-private-key>'; & $f -Supervisor
 ```
+
+### With Fleet Management Selector Attributes
+
+```powershell
+$u='https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.ps1'; $f="$env:TEMP\coralogix-otel-collector.ps1"; Invoke-WebRequest -Uri $u -OutFile $f -UseBasicParsing; $env:CORALOGIX_DOMAIN='<your-domain>'; $env:CORALOGIX_PRIVATE_KEY='<your-private-key>'; & $f -Supervisor -SupervisorOpampAttribute 'fleet.test.id=fleet-demo','deployment.environment=staging'
+```
+
+`-SupervisorOpampAttribute` is repeatable and adds non-identifying agent attributes for Fleet Management selectors. Duplicate keys and built-in `service.name` or `cx.agent.type` overrides fail. It cannot be combined with `-SupervisorOpampConfig`.
 
 > **Note:** Supervisor mode requires version **0.144.0 or higher** (Windows MSI is available from this version). If the detected version is lower, the script will automatically use 0.144.0.
 
@@ -162,11 +172,13 @@ The base config is merged with remote configuration from Fleet Manager. The conf
 | `-MemoryLimit <MiB>`                    | Total memory in MiB to allocate (default: 512)                   |
 | `-ListenInterface <ip>`                 | Network interface for receivers (default: 127.0.0.1)             |
 | `-Supervisor`                           | Install with OpAMP Supervisor mode                               |
+| `-DisablePackageUpgrades`               | Disable Collector package upgrades in Supervisor mode            |
 | `-SupervisorVersion <version>`          | Supervisor version (supervisor mode only)                        |
 | `-CollectorVersion <version>`           | Collector version (supervisor mode only)                         |
 | `-SupervisorMsi <path>`                 | Path to local OpAMP Supervisor MSI file                          |
 | `-SupervisorCollectorBaseConfig <path>` | Path to base collector config for supervisor mode                |
 | `-SupervisorOpampConfig <path>`         | Path to custom OpAMP supervisor config file                      |
+| `-SupervisorOpampAttribute <key=value>` | Add repeatable Supervisor OpAMP non-identifying agent attribute  |
 | `-EnableDynamicIISParsing`              | Enable dynamic IIS log parsing with header-based field detection |
 | `-Uninstall`                            | Remove the collector (keeps config)                              |
 | `-Uninstall -Purge`                     | Remove the collector and all configuration                       |

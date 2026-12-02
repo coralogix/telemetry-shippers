@@ -6,10 +6,10 @@ metadata:
   name: coralogix-opentelemetry-windows
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.136.5
+    helm.sh/chart: opentelemetry-agent-windows-0.143.10
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: otel-integration/charts/opentelemetry-agent/templates/serviceaccount.yaml
@@ -19,10 +19,10 @@ metadata:
   name: coralogix-opentelemetry
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.136.5
+    helm.sh/chart: opentelemetry-agent-0.143.10
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: otel-integration/charts/opentelemetry-cluster-collector/templates/serviceaccount.yaml
@@ -32,10 +32,10 @@ metadata:
   name: coralogix-opentelemetry-collector
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.136.5
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.10
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: otel-integration/charts/opentelemetry-agent-windows/templates/configmap-agent.yaml
@@ -45,10 +45,10 @@ metadata:
   name: coralogix-opentelemetry-windows-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.136.5
+    helm.sh/chart: opentelemetry-agent-windows-0.143.10
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 data:
   relay: |
@@ -67,14 +67,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -96,7 +96,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
       debug: {}
     extensions:
       file_storage:
@@ -109,7 +109,10 @@ data:
           non_identifying_attributes:
             cx.agent.type: agent
             cx.cluster.name: 'golden-render'
-            helm.chart.opentelemetry-agent-windows.version: 0.136.5
+            helm.chart.opentelemetry-agent-windows.version: 0.143.10
+        capabilities:
+          accepts_restart_command: false
+        reports_raw_config: true
         server:
           http:
             endpoint: https://ingress.eu2.coralogix.com/opamp/v1
@@ -125,9 +128,8 @@ data:
         send_batch_max_size: 2048
         send_batch_size: 1024
         timeout: 1s
-      k8sattributes:
+      k8s_attributes:
         extract:
-          deployment_name_from_replicaset: true
           metadata:
           - k8s.namespace.name
           - k8s.deployment.name
@@ -184,6 +186,56 @@ data:
           node_from_env_var: K8S_NODE_NAME
         override: true
         timeout: 2s
+      transform/db_semconv:
+        error_mode: ignore
+        trace_statements:
+        - context: span
+          statements:
+          - set(attributes["db.namespace"], String(attributes["db.redis.database_index"]))
+            where attributes["db.namespace"] == nil and attributes["db.redis.database_index"]
+            != nil
+          - set(attributes["db.namespace"], Concat([attributes["db.mssql.instance_name"],
+            attributes["db.name"]], "|")) where attributes["db.namespace"] == nil and
+            IsString(attributes["db.mssql.instance_name"]) and attributes["db.mssql.instance_name"]
+            != "" and ConvertCase(attributes["db.mssql.instance_name"], "upper") != "MSSQLSERVER"
+            and IsString(attributes["db.name"]) and attributes["db.name"] != ""
+          - set(attributes["db.namespace"], attributes["db.mssql.instance_name"]) where
+            attributes["db.namespace"] == nil and IsString(attributes["db.mssql.instance_name"])
+            and attributes["db.mssql.instance_name"] != "" and ConvertCase(attributes["db.mssql.instance_name"],
+            "upper") != "MSSQLSERVER"
+          - set(attributes["db.namespace"], attributes["db.elasticsearch.cluster.name"])
+            where attributes["db.namespace"] == nil and IsString(attributes["db.elasticsearch.cluster.name"])
+            and attributes["db.elasticsearch.cluster.name"] != ""
+          - set(attributes["db.namespace"], attributes["db.name"]) where attributes["db.namespace"]
+            == nil
+          - set(attributes["db.namespace"], attributes["server.address"]) where attributes["db.namespace"]
+            == nil and (attributes["db.system"] != nil or attributes["db.system.name"]
+            != nil)
+          - set(attributes["db.namespace"], attributes["network.peer.name"]) where attributes["db.namespace"]
+            == nil and (attributes["db.system"] != nil or attributes["db.system.name"]
+            != nil)
+          - set(attributes["db.namespace"], attributes["net.peer.name"]) where attributes["db.namespace"]
+            == nil and (attributes["db.system"] != nil or attributes["db.system.name"]
+            != nil)
+          - set(attributes["db.namespace"], attributes["db.system.name"]) where attributes["db.namespace"]
+            == nil and attributes["db.system.name"] != nil
+          - set(attributes["db.namespace"], attributes["db.system"]) where attributes["db.namespace"]
+            == nil and attributes["db.system"] != nil
+          - set(attributes["db.collection.name"], attributes["db.sql.table"]) where attributes["db.collection.name"]
+            == nil
+          - set(attributes["db.collection.name"], attributes["db.cassandra.table"]) where
+            attributes["db.collection.name"] == nil
+          - set(attributes["db.collection.name"], attributes["db.mongodb.collection"])
+            where attributes["db.collection.name"] == nil
+          - set(attributes["db.collection.name"], attributes["db.elasticsearch.path_parts.index"])
+            where attributes["db.collection.name"] == nil
+          - set(attributes["db.collection.name"], attributes["db.cosmosdb.container"])
+            where attributes["db.collection.name"] == nil
+          - set(attributes["db.collection.name"], attributes["aws.dynamodb.table_names"][0])
+            where attributes["db.collection.name"] == nil and IsList(attributes["aws.dynamodb.table_names"])
+            and Len(attributes["aws.dynamodb.table_names"]) == 1
+          - set(attributes["db.operation.name"], attributes["db.operation"]) where attributes["db.operation.name"]
+            == nil
       transform/kubeletstatscpu:
         error_mode: ignore
         metric_statements:
@@ -259,12 +311,15 @@ data:
           - delete_key(datapoint.attributes, "otel_scope_name") where datapoint.attributes["service.name"]
             == "opentelemetry-collector"
     receivers:
-      filelog:
+      file_log:
         exclude:
-        - C:\var\log\pods\default_coralogix-opentelemetry-windows*_*\opentelemetry-agent-windows\*.log
+        - C:\var\log\pods\*\*\*.gz
+        - C:\var\log\pods\*\*\*.tmp
+        - C:\var\log\pods\default_coralogix-opentelemetry-windows*_*\opentelemetry-agent-windows\*.log*
         force_flush_period: 0
         include:
         - C:\var\log\pods\*\*\*.log
+        - C:\var\log\pods\*\*\*.log.*
         include_file_name: false
         include_file_path: true
         operators:
@@ -328,7 +383,7 @@ data:
           type: add
           value: ""
         - parse_from: attributes["log.file.path"]
-          regex: ^C:\\var\\log\\pods\\(?P<namespace>[^_]+)_(?P<pod_name>[^_]+)_(?P<uid>[^\/]+)\\(?P<container_name>[^\._]+)\\(?P<restart_count>\d+)\.log$
+          regex: ^C:\\var\\log\\pods\\(?P<namespace>[^_]+)_(?P<pod_name>[^_]+)_(?P<uid>[^\/]+)\\(?P<container_name>[^\._]+)\\(?P<restart_count>\d+)\.log(\.\d{8}-\d{6})?$
           type: regex_parser
         - from: attributes.stream
           to: attributes["log.iostream"]
@@ -358,12 +413,19 @@ data:
           enabled: true
         start_at: beginning
         storage: file_storage
-      hostmetrics:
+      host_metrics:
         collection_interval: '30s'
         scrapers:
           cpu:
             metrics:
+              system.cpu.time:
+                attributes:
+                - cpu
+                - state
               system.cpu.utilization:
+                attributes:
+                - cpu
+                - state
                 enabled: true
           disk: null
           filesystem:
@@ -431,10 +493,10 @@ data:
           - resourcedetection/region
           - resourcedetection/env
           - resource/metadata
-          - k8sattributes
+          - k8s_attributes
           - batch
           receivers:
-          - filelog
+          - file_log
           - otlp
         metrics:
           exporters:
@@ -445,12 +507,12 @@ data:
           - resourcedetection/region
           - resourcedetection/env
           - resource/metadata
-          - k8sattributes
+          - k8s_attributes
           - transform/kubeletstatscpu
           - transform/prometheus
           - batch
           receivers:
-          - hostmetrics
+          - host_metrics
           - kubeletstats
           - prometheus
           - otlp
@@ -464,7 +526,8 @@ data:
           - resourcedetection/region
           - resourcedetection/env
           - resource/metadata
-          - k8sattributes
+          - k8s_attributes
+          - transform/db_semconv
           - batch
           receivers:
           - jaeger
@@ -495,10 +558,10 @@ metadata:
   name: coralogix-opentelemetry-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.136.5
+    helm.sh/chart: opentelemetry-agent-0.143.10
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 data:
   relay: |
@@ -642,14 +705,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -671,13 +734,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
       coralogix/resource_catalog:
         application_name: resource
         domain: eu2.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -704,7 +767,10 @@ data:
           non_identifying_attributes:
             cx.agent.type: agent
             cx.cluster.name: 'golden-render'
-            helm.chart.opentelemetry-agent.version: 0.136.5
+            helm.chart.opentelemetry-agent.version: 0.143.10
+        capabilities:
+          accepts_restart_command: false
+        reports_raw_config: true
         server:
           http:
             endpoint: https://ingress.eu2.coralogix.com/opamp/v1
@@ -744,9 +810,8 @@ data:
             and metric.name != "container_cpu_cfs_periods_total")
       groupbytrace/transactions:
         wait_duration: 30s
-      k8sattributes:
+      k8s_attributes:
         extract:
-          deployment_name_from_replicaset: true
           metadata:
           - k8s.namespace.name
           - k8s.deployment.name
@@ -771,7 +836,7 @@ data:
         - sources:
           - from: resource_attribute
             name: k8s.job.name
-      k8sattributes/profiles:
+      k8s_attributes/profiles:
         extract:
           annotations:
           - from: pod
@@ -912,8 +977,7 @@ data:
         trace_statements:
         - context: resource
           statements:
-          - keep_keys(resource.attributes, ["service.name", "k8s.cluster.name", "host.name",
-            "deployment.environment.name"])
+          - keep_keys(resource.attributes, ["service.name","service.namespace","cx.cluster.name","k8s.cluster.name","host.name","deployment.environment.name","deployment.environment.type"])
       transform/db:
         error_mode: silent
         trace_statements:
@@ -925,13 +989,62 @@ data:
         trace_statements:
         - context: resource
           statements:
-          - keep_keys(resource.attributes, ["service.name", "k8s.cluster.name", "host.name",
-            "deployment.environment.name"])
+          - keep_keys(resource.attributes, ["service.name","service.namespace","cx.cluster.name","k8s.cluster.name","host.name","deployment.environment.name","deployment.environment.type"])
         - context: span
           statements:
           - set(attributes["db.system"], attributes["db.system.name"]) where attributes["db.system.name"]
             != nil and attributes["db.system"] == nil
           - keep_keys(span.attributes, ["db.namespace", "db.system"])
+      transform/db_semconv:
+        error_mode: ignore
+        trace_statements:
+        - context: span
+          statements:
+          - set(attributes["db.namespace"], String(attributes["db.redis.database_index"]))
+            where attributes["db.namespace"] == nil and attributes["db.redis.database_index"]
+            != nil
+          - set(attributes["db.namespace"], Concat([attributes["db.mssql.instance_name"],
+            attributes["db.name"]], "|")) where attributes["db.namespace"] == nil and
+            IsString(attributes["db.mssql.instance_name"]) and attributes["db.mssql.instance_name"]
+            != "" and ConvertCase(attributes["db.mssql.instance_name"], "upper") != "MSSQLSERVER"
+            and IsString(attributes["db.name"]) and attributes["db.name"] != ""
+          - set(attributes["db.namespace"], attributes["db.mssql.instance_name"]) where
+            attributes["db.namespace"] == nil and IsString(attributes["db.mssql.instance_name"])
+            and attributes["db.mssql.instance_name"] != "" and ConvertCase(attributes["db.mssql.instance_name"],
+            "upper") != "MSSQLSERVER"
+          - set(attributes["db.namespace"], attributes["db.elasticsearch.cluster.name"])
+            where attributes["db.namespace"] == nil and IsString(attributes["db.elasticsearch.cluster.name"])
+            and attributes["db.elasticsearch.cluster.name"] != ""
+          - set(attributes["db.namespace"], attributes["db.name"]) where attributes["db.namespace"]
+            == nil
+          - set(attributes["db.namespace"], attributes["server.address"]) where attributes["db.namespace"]
+            == nil and (attributes["db.system"] != nil or attributes["db.system.name"]
+            != nil)
+          - set(attributes["db.namespace"], attributes["network.peer.name"]) where attributes["db.namespace"]
+            == nil and (attributes["db.system"] != nil or attributes["db.system.name"]
+            != nil)
+          - set(attributes["db.namespace"], attributes["net.peer.name"]) where attributes["db.namespace"]
+            == nil and (attributes["db.system"] != nil or attributes["db.system.name"]
+            != nil)
+          - set(attributes["db.namespace"], attributes["db.system.name"]) where attributes["db.namespace"]
+            == nil and attributes["db.system.name"] != nil
+          - set(attributes["db.namespace"], attributes["db.system"]) where attributes["db.namespace"]
+            == nil and attributes["db.system"] != nil
+          - set(attributes["db.collection.name"], attributes["db.sql.table"]) where attributes["db.collection.name"]
+            == nil
+          - set(attributes["db.collection.name"], attributes["db.cassandra.table"]) where
+            attributes["db.collection.name"] == nil
+          - set(attributes["db.collection.name"], attributes["db.mongodb.collection"])
+            where attributes["db.collection.name"] == nil
+          - set(attributes["db.collection.name"], attributes["db.elasticsearch.path_parts.index"])
+            where attributes["db.collection.name"] == nil
+          - set(attributes["db.collection.name"], attributes["db.cosmosdb.container"])
+            where attributes["db.collection.name"] == nil
+          - set(attributes["db.collection.name"], attributes["aws.dynamodb.table_names"][0])
+            where attributes["db.collection.name"] == nil and IsList(attributes["aws.dynamodb.table_names"])
+            and Len(attributes["aws.dynamodb.table_names"]) == 1
+          - set(attributes["db.operation.name"], attributes["db.operation"]) where attributes["db.operation.name"]
+            == nil
       transform/entity-event:
         error_mode: silent
         log_statements:
@@ -1064,6 +1177,19 @@ data:
           - set(span.attributes["http.response.status_code"], span.attributes["http.status_code"])
             where span.attributes["http.response.status_code"] == nil and span.attributes["http.status_code"]
             != nil
+          - set(span.cache["rpc_status"], span.attributes["rpc.response.status_code"])
+            where span.attributes["rpc.response.status_code"] != nil
+          - set(span.cache["rpc_status"], span.attributes["rpc.status_code"]) where span.attributes["rpc.status_code"]
+            != nil
+          - 'set(span.cache["grpc_codes"], {"OK": 0, "CANCELLED": 1, "UNKNOWN": 2, "INVALID_ARGUMENT":
+            3, "DEADLINE_EXCEEDED": 4, "NOT_FOUND": 5, "ALREADY_EXISTS": 6, "PERMISSION_DENIED":
+            7, "RESOURCE_EXHAUSTED": 8, "FAILED_PRECONDITION": 9, "ABORTED": 10, "OUT_OF_RANGE":
+            11, "UNIMPLEMENTED": 12, "INTERNAL": 13, "UNAVAILABLE": 14, "DATA_LOSS": 15,
+            "UNAUTHENTICATED": 16}) where span.cache["rpc_status"] != nil'
+          - set(span.attributes["rpc.grpc.status_code"], span.cache["grpc_codes"][span.cache["rpc_status"]])
+            where span.attributes["rpc.grpc.status_code"] == nil and span.cache["rpc_status"]
+            != nil and (span.attributes["rpc.system"] == "grpc" or span.attributes["rpc.system.name"]
+            == "grpc") and span.cache["grpc_codes"][span.cache["rpc_status"]] != nil
       transform/spanmetrics:
         error_mode: silent
         metric_statements:
@@ -1078,12 +1204,32 @@ data:
           - set(datapoint.attributes["status.code"], "STATUS_CODE_UNSET") where datapoint.attributes["status.code"]
             == nil and instrumentation_scope.name == "spanmetricsconnector" and (datapoint.attributes["otel.status_code"]
             == "UNSET" or datapoint.attributes["otel.status_code"] == nil)
+        trace_statements:
+        - context: resource
+          statements:
+          - set(resource.attributes["service.namespace"], resource.attributes["k8s.namespace.name"])
+            where resource.attributes["service.namespace"] == nil and resource.attributes["k8s.namespace.name"]
+            != nil
+          - set(resource.attributes["cx.cluster.name"], resource.attributes["k8s.cluster.name"])
+            where resource.attributes["cx.cluster.name"] == nil and resource.attributes["k8s.cluster.name"]
+            != nil
+          - set(resource.attributes["cx.cluster.name"], resource.attributes["aws.ecs.cluster.name"])
+            where resource.attributes["cx.cluster.name"] == nil and resource.attributes["aws.ecs.cluster.name"]
+            != nil
+          - set(resource.attributes["cx.cluster.name"], resource.attributes["aws.ecs.cluster.arn"])
+            where resource.attributes["cx.cluster.name"] == nil and resource.attributes["aws.ecs.cluster.arn"]
+            != nil
+          - set(resource.attributes["cx.cluster.name"], "golden-render") where resource.attributes["cx.cluster.name"]
+            == nil
     receivers:
-      filelog:
-        exclude: []
+      file_log:
+        exclude:
+        - /var/log/pods/*/*/*.gz
+        - /var/log/pods/*/*/*.tmp
         force_flush_period: 0
         include:
         - /var/log/pods/*/*/*.log
+        - /var/log/pods/*/*/*.log.*
         include_file_name: false
         include_file_path: true
         operators:
@@ -1147,7 +1293,7 @@ data:
           type: add
           value: ""
         - parse_from: attributes["log.file.path"]
-          regex: ^.*\/(?P<namespace>[^_]+)_(?P<pod_name>[^_]+)_(?P<uid>[a-f0-9\-]+)\/(?P<container_name>[^\._]+)\/(?P<restart_count>\d+)\.log$
+          regex: ^.*\/(?P<namespace>[^_]+)_(?P<pod_name>[^_]+)_(?P<uid>[a-f0-9\-]+)\/(?P<container_name>[^\._]+)\/(?P<restart_count>\d+)\.log(\.\d{8}-\d{6})?$
           type: regex_parser
         - from: attributes.stream
           to: attributes["log.iostream"]
@@ -1237,13 +1383,20 @@ data:
           enabled: true
         start_at: beginning
         storage: file_storage
-      hostmetrics:
+      host_metrics:
         collection_interval: '30s'
         root_path: /hostfs
         scrapers:
           cpu:
             metrics:
+              system.cpu.time:
+                attributes:
+                - cpu
+                - state
               system.cpu.utilization:
+                attributes:
+                - cpu
+                - state
                 enabled: true
           disk: null
           filesystem:
@@ -1357,10 +1510,10 @@ data:
           - resourcedetection/region
           - resourcedetection/env
           - resource/metadata
-          - k8sattributes
+          - k8s_attributes
           - batch
           receivers:
-          - filelog
+          - file_log
           - otlp
         logs/resource_catalog:
           exporters:
@@ -1368,12 +1521,12 @@ data:
           processors:
           - memory_limiter
           - resource/metadata
-          - k8sattributes
+          - k8s_attributes
           - resourcedetection/entity
           - resourcedetection/region
           - transform/entity-event
           receivers:
-          - hostmetrics
+          - host_metrics
         metrics:
           exporters:
           - coralogix
@@ -1382,14 +1535,14 @@ data:
           - resourcedetection/region
           - resourcedetection/env
           - resource/metadata
-          - k8sattributes
+          - k8s_attributes
           - transform/kubeletstatscpu
           - filter/k8s_extra_metrics
           - transform/spanmetrics
           - transform/prometheus
           - batch
           receivers:
-          - hostmetrics
+          - host_metrics
           - kubeletstats
           - prometheus/k8s_extra_metrics
           - spanmetrics
@@ -1423,7 +1576,7 @@ data:
           - resourcedetection/region
           - resourcedetection/env
           - resource/metadata
-          - k8sattributes/profiles
+          - k8s_attributes/profiles
           - transform/profiles
           receivers:
           - otlp
@@ -1439,10 +1592,11 @@ data:
           - resourcedetection/region
           - resourcedetection/env
           - resource/metadata
-          - k8sattributes
+          - k8s_attributes
           - transform/spanmetrics
           - redaction/spanname
           - transform/semconv
+          - transform/db_semconv
           - groupbytrace/transactions
           - coralogix
           - batch
@@ -1505,10 +1659,10 @@ metadata:
   name: coralogix-opentelemetry-collector
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.136.5
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.10
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 data:
   relay: |
@@ -1527,14 +1681,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -1556,13 +1710,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
       coralogix/resource_catalog:
         application_name: resource
         domain: eu2.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.336
+            X-Coralogix-Distribution: helm-otel-integration/0.0.389
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -1590,7 +1744,10 @@ data:
           non_identifying_attributes:
             cx.agent.type: cluster-collector
             cx.cluster.name: 'golden-render'
-            helm.chart.opentelemetry-cluster-collector.version: 0.136.5
+            helm.chart.opentelemetry-cluster-collector.version: 0.143.10
+        capabilities:
+          accepts_restart_command: false
+        reports_raw_config: true
         server:
           http:
             endpoint: https://ingress.eu2.coralogix.com/opamp/v1
@@ -1619,9 +1776,8 @@ data:
             ".*StatefulSet.*|.*ReplicaSet.*|.*Job.*|.*DaemonSet.*")
           - log.body["kind"] == "Pod" and not IsMatch(String(log.body["metadata"]["ownerReferences"]),
             ".*StatefulSet.*|.*ReplicaSet.*|.*Job.*|.*DaemonSet.*")
-      k8sattributes:
+      k8s_attributes:
         extract:
-          deployment_name_from_replicaset: true
           metadata:
           - k8s.namespace.name
           - k8s.deployment.name
@@ -2138,7 +2294,7 @@ data:
           - resource/kube-events
           - resourcedetection/region
           - resourcedetection/env
-          - k8sattributes
+          - k8s_attributes
           - transform/kube-events
           - batch
           receivers:
@@ -2164,7 +2320,7 @@ data:
           - resource/metadata
           - resourcedetection/region
           - resourcedetection/env
-          - k8sattributes
+          - k8s_attributes
           - metricstransform/k8s-dashboard
           - transform/k8s-dashboard
           - filter/k8s_apiserver_metrics
@@ -2184,7 +2340,7 @@ data:
           - resource/metadata
           - resourcedetection/region
           - resourcedetection/env
-          - k8sattributes
+          - k8s_attributes
           - batch
           receivers:
           - otlp
@@ -2212,10 +2368,10 @@ kind: ClusterRole
 metadata:
   name: coralogix-opentelemetry-agent-windows
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.136.5
+    helm.sh/chart: opentelemetry-agent-windows-0.143.10
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 rules:
   - apiGroups: [""]
@@ -2240,10 +2396,10 @@ kind: ClusterRole
 metadata:
   name: coralogix-opentelemetry-agent
   labels:
-    helm.sh/chart: opentelemetry-agent-0.136.5
+    helm.sh/chart: opentelemetry-agent-0.143.10
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 rules:
   - apiGroups: [""]
@@ -2268,10 +2424,10 @@ kind: ClusterRole
 metadata:
   name: coralogix-opentelemetry-collector
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.136.5
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.10
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 rules:
   - apiGroups: [""]
@@ -2362,10 +2518,10 @@ kind: ClusterRoleBinding
 metadata:
   name: coralogix-opentelemetry-agent-windows
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.136.5
+    helm.sh/chart: opentelemetry-agent-windows-0.143.10
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 roleRef:
   apiGroup: rbac.authorization.k8s.io
@@ -2382,10 +2538,10 @@ kind: ClusterRoleBinding
 metadata:
   name: coralogix-opentelemetry-agent
   labels:
-    helm.sh/chart: opentelemetry-agent-0.136.5
+    helm.sh/chart: opentelemetry-agent-0.143.10
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 roleRef:
   apiGroup: rbac.authorization.k8s.io
@@ -2402,10 +2558,10 @@ kind: ClusterRoleBinding
 metadata:
   name: coralogix-opentelemetry-collector
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.136.5
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.10
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 roleRef:
   apiGroup: rbac.authorization.k8s.io
@@ -2423,10 +2579,10 @@ metadata:
   name: coralogix-opentelemetry-collector
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.136.5
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.10
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
     component: standalone-collector
 spec:
@@ -2451,10 +2607,10 @@ metadata:
   name: coralogix-opentelemetry-windows-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.136.5
+    helm.sh/chart: opentelemetry-agent-windows-0.143.10
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   selector:
@@ -2467,15 +2623,12 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: e0d789c55f65913bcea5e2c873b73ebfac0979a22969f52b961a066de7ac9216
-
+        checksum/config: 07b26850e36058be88d922bcca9edc3f7e6f72a050ab61d2840bf196c016b60d
       labels:
         app.kubernetes.io/name: opentelemetry-agent-windows
         app.kubernetes.io/instance: render-check
         component: agent-collector
-
     spec:
-
       serviceAccountName: coralogix-opentelemetry-windows
       securityContext:
         {}
@@ -2487,7 +2640,7 @@ spec:
           securityContext:
             windowsOptions:
               runAsUserName: "NT AUTHORITY\\SYSTEM"
-          image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.156.0-windows-2019-amd64"
+          image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.165.0-windows-2019-amd64"
           imagePullPolicy: Always
           ports:
             - name: jaeger-binary
@@ -2616,7 +2769,6 @@ spec:
         kubernetes.io/os: windows
       tolerations:
         - operator: Exists
-      dnsPolicy: ClusterFirstWithHostNet
 ---
 # Source: otel-integration/charts/opentelemetry-agent/templates/daemonset.yaml
 apiVersion: apps/v1
@@ -2625,10 +2777,10 @@ metadata:
   name: coralogix-opentelemetry-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.136.5
+    helm.sh/chart: opentelemetry-agent-0.143.10
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   selector:
@@ -2641,15 +2793,12 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 0bc6129e42c2209051abf615f633c1ed90462dbbc01385b34c7db125f4aefa2e
-
+        checksum/config: f9d9f48547a40006076bc0fabf790defeb7d84156fd8c4f0e5291bd5f2920a2a
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: render-check
         component: agent-collector
-
     spec:
-
       serviceAccountName: coralogix-opentelemetry
       securityContext:
         {}
@@ -2662,7 +2811,7 @@ spec:
           securityContext:
             runAsUser: 0
             runAsGroup: 0
-          image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.156.0"
+          image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.165.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: jaeger-binary
@@ -2734,6 +2883,12 @@ spec:
           livenessProbe:
             httpGet:
               path: /
+              port: 13133
+          startupProbe:
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 12
+            httpGet:
               port: 13133
           readinessProbe:
             httpGet:
@@ -2810,10 +2965,10 @@ metadata:
   name: coralogix-opentelemetry-collector
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.136.5
+    helm.sh/chart: opentelemetry-cluster-collector-0.143.10
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   replicas: 1
@@ -2828,7 +2983,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 543611ed0eeb6930a6dc25aa3c070bbb41737eadee2a8602d542f7552858895a
+        checksum/config: 996a6dbb5684ec5a20faa74dcd5d0cbf83505849f2db03a3bdce11cb08a4766f
 
       labels:
         app.kubernetes.io/name: opentelemetry-cluster-collector
@@ -2847,7 +3002,7 @@ spec:
             - --config=/conf/relay.yaml
           securityContext:
             {}
-          image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.156.0"
+          image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.165.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: otlp
@@ -2884,7 +3039,7 @@ spec:
           startupProbe:
             initialDelaySeconds: 30
             periodSeconds: 15
-            failureThreshold: 4
+            failureThreshold: 12
             httpGet:
               port: 13133
           readinessProbe:

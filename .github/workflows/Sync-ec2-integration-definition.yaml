@@ -7,6 +7,13 @@ on:
       - 'otel-ecs-ec2/Chart.yaml'
   workflow_dispatch:
 
+# cloudformation-coralogix-aws also writes to this integration's directory when the template
+# changes, overwriting template.yaml in the latest revision. This serialises our own runs; the
+# cross-repo case surfaces as a pull request conflict rather than a corrupt manifest.
+concurrency:
+  group: sync-ecs-ec2-from-chart
+  cancel-in-progress: false
+
 jobs:
   Get_version:
     runs-on: ubuntu-latest
@@ -33,11 +40,20 @@ jobs:
     runs-on: ubuntu-latest
     needs: Get_version
     steps:
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ECO_SYSTEM_AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.ECO_SYSTEM_AUTOMATION_APP_PRIVATE_KEY }}
+          owner: coralogix
+          repositories: integration-definitions
+
       - name: Checkout destination repository
         uses: actions/checkout@v4
         with:
           repository: coralogix/integration-definitions
-          token: ${{ secrets.GH_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Prepare git
         run: |
@@ -96,7 +112,19 @@ jobs:
           mkdir -p "$new_dir"
           cp "$base_dir/commands.yaml" "$new_dir/"
           cp "$base_dir/fields.yaml" "$new_dir/"
-          cp "$base_dir/template.yaml" "$new_dir/"
+
+          # The template is owned by cloudformation-coralogix-aws, so take it from there rather
+          # than copying the previous revision's forward -- copying forward is what let the two
+          # diverge. Fetched as a single file because a nested checkout would land inside this
+          # repo's tree and be swept up by the commit action's file_pattern.
+          gh api "repos/coralogix/cloudformation-coralogix-aws/contents/opentelemetry/ecs-ec2/template.yaml" \
+            -H "Accept: application/vnd.github.raw" > "$new_dir/template.yaml"
+
+          if [ ! -s "$new_dir/template.yaml" ]; then
+            echo "::error::Fetched ecs-ec2 template is empty"
+            exit 1
+          fi
+          echo "Fetched template: $(wc -c < "$new_dir/template.yaml") bytes"
           
           current_time=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
           
@@ -122,7 +150,7 @@ jobs:
           
           echo "commit_message=$merged_pr_from_telemetry_shipper" >> $GITHUB_ENV
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Commit change
         if: env.exists == 'false'
@@ -133,7 +161,7 @@ jobs:
           branch: ${{ env.branch }}
           file_pattern: '*.yaml *.md'
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
       - name: Fetch source PR metadata (latest merged/closed)
         if: env.exists == 'false'
@@ -170,7 +198,7 @@ jobs:
                     echo "EOF"
           } >> "$GITHUB_ENV"
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
       - name: Create PR
         if: env.exists == 'false'
@@ -181,7 +209,7 @@ jobs:
             --title "${PR_TITLE}" \
             --body "${PR_BODY}"
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
       - name: Wait for PR checks
         if: env.exists == 'false'
@@ -219,11 +247,11 @@ jobs:
             elapsed_time=$((elapsed_time + sleep_interval))
           done
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
       - name: Merge PR
         if: env.exists == 'false'
         run: |
           gh pr merge "$branch" --squash --admin --delete-branch
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}

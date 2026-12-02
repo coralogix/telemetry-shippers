@@ -29,8 +29,11 @@ VERSION=""
 SUPERVISOR_VERSION=""
 COLLECTOR_VERSION=""
 SUPERVISOR_MODE=false
+DISABLE_PACKAGE_UPGRADES=false
 CUSTOM_CONFIG_PATH=""
 SUPERVISOR_BASE_CONFIG_PATH=""
+OPAMP_ATTRIBUTES=()
+OPAMP_ENDPOINT_OVERRIDE=""
 DETACHED=true
 
 MEMORY_LIMIT_MIB="${MEMORY_LIMIT_MIB:-512}"
@@ -139,14 +142,18 @@ Options:
     -v, --version <version>     Collector image version in local configuration mode (default: Helm chart appVersion)
     --collector-version <ver>   Collector image version (local configuration mode)
     --supervisor-version <ver>  Supervised collector image version (supervisor mode; default: CURRENT_IMAGE_VERSION)
+    --opamp-endpoint <url>      OpAMP server endpoint override (supervisor mode; testing only - the private key is sent as Bearer to this endpoint)
     -c, --config <path>         Path to custom configuration file
     -s, --supervisor            Use supervisor mode (requires CORALOGIX_DOMAIN)
+    --disable-package-upgrades  Disable Collector package upgrades in supervisor mode
     --memory-limit <MiB>        Total memory in MiB to allocate to the collector (default: 512)
                                 Config must reference: \${env:OTEL_MEMORY_LIMIT_MIB}
                                 (ignored in supervisor mode)
     --supervisor-base-config <path>  Path to base collector config for supervisor mode
                                       Merged with remote config from Fleet Manager
                                       (supervisor mode only)
+    --opamp-attribute <key=value>    Add a Supervisor non-identifying agent attribute.
+                                      Repeatable; cannot override service.name or cx.agent.type.
     -f, --foreground            Run in foreground (default: detached)
     --uninstall                 Stop and remove the container
     -h, --help                  Show this help message
@@ -170,6 +177,11 @@ Examples:
     # Supervisor mode (config managed remotely)
     CORALOGIX_DOMAIN="us1.coralogix.com" CORALOGIX_PRIVATE_KEY="your-key" $0 -s
 
+    # Supervisor mode with Fleet Management selector attributes
+    CORALOGIX_DOMAIN="us1.coralogix.com" CORALOGIX_PRIVATE_KEY="your-key" $0 -s \\
+        --opamp-attribute fleet.test.id=fleet-demo \\
+        --opamp-attribute 'deployment.environment=staging blue'
+
     # Gateway mode with custom memory
     CORALOGIX_PRIVATE_KEY="your-key" $0 -c config.yaml --memory-limit 2048
 
@@ -185,6 +197,40 @@ EOF
     exit 0
 }
 
+add_opamp_attribute() {
+    local attribute="$1"
+    local key value existing
+
+    if [[ "$attribute" != *=* ]]; then
+        fail "--opamp-attribute must use KEY=VALUE"
+    fi
+    key="${attribute%%=*}"
+    value="${attribute#*=}"
+    if [ -z "$key" ] || [ -z "$value" ]; then
+        fail "--opamp-attribute must use non-empty KEY=VALUE"
+    fi
+    if [[ "$key" == *$'\n'* || "$key" == *$'\r'* || "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+        fail "--opamp-attribute keys and values cannot contain newlines"
+    fi
+    case "$key" in
+        service.name|cx.agent.type) fail "--opamp-attribute cannot override built-in attribute: $key" ;;
+    esac
+    for existing in ${OPAMP_ATTRIBUTES[@]+"${OPAMP_ATTRIBUTES[@]}"}; do
+        if [ "${existing%%=*}" = "$key" ]; then
+            fail "--opamp-attribute duplicate key: $key"
+        fi
+    done
+    OPAMP_ATTRIBUTES+=("$attribute")
+}
+
+yaml_quote() {
+    local value="$1"
+    value="${value//\\/\\\\}"
+    value="${value//\"/\\\"}"
+    value="${value//$'\t'/\\t}"
+    printf '"%s"' "$value"
+}
+
 parse_args() {
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -198,6 +244,10 @@ parse_args() {
                 ;;
             --supervisor-version)
                 SUPERVISOR_VERSION="$2"
+                shift 2
+                ;;
+            --opamp-endpoint)
+                OPAMP_ENDPOINT_OVERRIDE="$2"
                 shift 2
                 ;;
             -c|--config)
@@ -218,6 +268,10 @@ parse_args() {
                 SUPERVISOR_MODE=true
                 shift
                 ;;
+            --disable-package-upgrades)
+                DISABLE_PACKAGE_UPGRADES=true
+                shift
+                ;;
             --memory-limit)
                 MEMORY_LIMIT_MIB="$2"
                 USER_SET_MEMORY_LIMIT=true
@@ -233,6 +287,11 @@ parse_args() {
                 else
                     fail "Supervisor base config file not found: $2"
                 fi
+                shift 2
+                ;;
+            --opamp-attribute)
+                [ $# -ge 2 ] || fail "--opamp-attribute requires KEY=VALUE"
+                add_opamp_attribute "$2"
                 shift 2
                 ;;
             --stop|--uninstall)
@@ -323,6 +382,7 @@ stop_container() {
 }
 
 get_default_config() {
+    local reports_raw_config="${1:-false}"
     cat <<'EOF'
 receivers:
   nop:
@@ -333,6 +393,16 @@ exporters:
 extensions:
   health_check:
     endpoint: 0.0.0.0:13133
+EOF
+
+    if [ "$reports_raw_config" = true ]; then
+        cat <<'EOF'
+  opamp:
+    reports_raw_config: true
+EOF
+    fi
+
+    cat <<'EOF'
 
 processors:
   memory_limiter:
@@ -355,6 +425,32 @@ service:
       processors: [memory_limiter]
       exporters: [nop]
 EOF
+}
+
+version_at_least() {
+    local version minimum
+    version=${1#v}
+    minimum=${2#v}
+
+    awk -v version="$version" -v minimum="$minimum" '
+        BEGIN {
+            split(version, version_parts, ".")
+            split(minimum, minimum_parts, ".")
+            for (i = 1; i <= 3; i++) {
+                version_component = version_parts[i] + 0
+                minimum_component = minimum_parts[i] + 0
+                if (version_component > minimum_component) exit 0
+                if (version_component < minimum_component) exit 1
+            }
+            exit 0
+        }
+    '
+}
+
+get_collector_image_version() {
+    local image="$1" output
+    output=$(docker run --rm --entrypoint /otelcol-contrib "$image" --version 2>/dev/null) || return 1
+    printf '%s\n' "$output" | sed -nE 's/.*version ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1
 }
 
 create_config_dir() {
@@ -420,9 +516,21 @@ run_regular_mode() {
 
 get_supervisor_config() {
     local domain="$1"
+    local collector_path="$2"
+    local package_capability=""
+    if [ "$3" = true ]; then
+        package_capability=$'\n  accepts_packages: true'
+    fi
+    # --opamp-endpoint lets CI tests point the supervisor at a fake OpAMP
+    # server; production default remains the Coralogix ingress. The private
+    # key is sent as Bearer to this endpoint.
+    local opamp_endpoint="https://ingress.${domain}/opamp/v1"
+    if [ -n "$OPAMP_ENDPOINT_OVERRIDE" ]; then
+        opamp_endpoint="${OPAMP_ENDPOINT_OVERRIDE}"
+    fi
     cat <<EOF
 server:
-  endpoint: "https://ingress.${domain}/opamp/v1"
+  endpoint: $(yaml_quote "$opamp_endpoint")
   headers:
     Authorization: "Bearer \${env:CORALOGIX_PRIVATE_KEY}"
   tls:
@@ -435,16 +543,27 @@ capabilities:
   reports_own_traces: true
   reports_health: true
   accepts_remote_config: true
-  reports_remote_config: true
+  accepts_restart_command: true${package_capability}
 
 agent:
-  executable: /otelcol-contrib
+  executable: ${collector_path}
   passthrough_logs: true
+  config_apply_timeout: 30s
 
   description:
     non_identifying_attributes:
       service.name: "opentelemetry-collector"
       cx.agent.type: "docker"
+EOF
+
+    local attribute key value
+    for attribute in ${OPAMP_ATTRIBUTES[@]+"${OPAMP_ATTRIBUTES[@]}"}; do
+        key="${attribute%%=*}"
+        value="${attribute#*=}"
+        printf '      %s: %s\n' "$(yaml_quote "$key")" "$(yaml_quote "$value")"
+    done
+
+    cat <<EOF
 
   config_files:
     - /etc/otelcol-contrib/config.yaml
@@ -464,6 +583,20 @@ telemetry:
 EOF
 }
 
+prepare_supervisor_collector() (
+    local image="$1" data_mount="$2" collector_path="$3"
+    if docker run --rm -v "${data_mount}:ro" --entrypoint "$collector_path" "$image" --version >/dev/null 2>&1; then
+        return
+    fi
+
+    # Copy between containers so the Docker archive requests do not block each other.
+    local source_container seed_container
+    source_container=$(docker create "$image")
+    trap 'docker rm "$source_container" ${seed_container:+"$seed_container"} >/dev/null' EXIT
+    seed_container=$(docker create -v "$data_mount" "$image")
+    docker cp "$source_container:/otelcol-contrib" - | docker cp - "$seed_container:${collector_path%/*}"
+)
+
 run_supervisor_mode() {
     local image_tag
     image_tag=$(get_supervisor_image_version)
@@ -471,12 +604,29 @@ run_supervisor_mode() {
     
     log "Pulling image: ${image}"
     docker pull "$image"
+
+    local accepts_packages=false collector_path=/otelcol-contrib data_mount=""
+    if [ "$DISABLE_PACKAGE_UPGRADES" = false ] && version_at_least "$image_tag" "0.16.0"; then
+        accepts_packages=true
+        collector_path="${CONFIG_CONTAINER_DIR}/supervisor-data/otelcol-contrib"
+        data_mount="${CONTAINER_NAME}-supervisor-data-${image_tag}:${collector_path%/*}"
+    fi
+
+    local reports_raw_config=false collector_version
+    if collector_version=$(get_collector_image_version "$image") && [ -n "$collector_version" ]; then
+        log "Collector version in Supervisor image: ${collector_version}"
+        if version_at_least "$collector_version" "0.161.0"; then
+            reports_raw_config=true
+        fi
+    else
+        warn "Unable to detect Collector version in Supervisor image; raw config reporting will remain disabled"
+    fi
     
     # Create persistent config directory
     mkdir -p "$CONFIG_HOST_DIR"
     
     # Create supervisor config
-    get_supervisor_config "${CORALOGIX_DOMAIN}" > "${CONFIG_HOST_DIR}/supervisor.yaml"
+    get_supervisor_config "${CORALOGIX_DOMAIN}" "$collector_path" "$accepts_packages" > "${CONFIG_HOST_DIR}/supervisor.yaml"
     log "Supervisor config at: ${CONFIG_HOST_DIR}/supervisor.yaml"
     
     # Create collector config
@@ -484,7 +634,7 @@ run_supervisor_mode() {
         cp "$SUPERVISOR_BASE_CONFIG_PATH" "${CONFIG_HOST_DIR}/config.yaml"
         log "Using custom base config: $SUPERVISOR_BASE_CONFIG_PATH"
     else
-        get_default_config > "${CONFIG_HOST_DIR}/config.yaml"
+        get_default_config "$reports_raw_config" > "${CONFIG_HOST_DIR}/config.yaml"
         log "Using default base config"
     fi
     log "Collector config at: ${CONFIG_HOST_DIR}/config.yaml"
@@ -509,7 +659,12 @@ run_supervisor_mode() {
     
     # Remove existing container if present
     docker rm -f "${CONTAINER_NAME}" 2>/dev/null || true
-    
+
+    if [ "$accepts_packages" = true ]; then
+        prepare_supervisor_collector "$image" "$data_mount" "$collector_path"
+        docker_args+=(-v "$data_mount")
+    fi
+
     docker run "${docker_args[@]}" "$image" --config ${CONFIG_CONTAINER_DIR}/supervisor.yaml
     
     if [ "$DETACHED" = true ]; then
@@ -569,6 +724,10 @@ main() {
     log "===================================================="
     
     parse_args "$@"
+
+    if [ "$SUPERVISOR_MODE" = false ] && [ "${#OPAMP_ATTRIBUTES[@]}" -gt 0 ]; then
+        fail "--opamp-attribute can only be used with -s/--supervisor"
+    fi
     
     if [ -z "${CORALOGIX_PRIVATE_KEY:-}" ]; then
         fail "CORALOGIX_PRIVATE_KEY is required"
@@ -587,6 +746,12 @@ main() {
     else
         if [ -n "$SUPERVISOR_VERSION" ]; then
             fail "--supervisor-version can only be used with -s/--supervisor"
+        fi
+        if [ "$DISABLE_PACKAGE_UPGRADES" = true ]; then
+            fail "--disable-package-upgrades can only be used with -s/--supervisor"
+        fi
+        if [ -n "$OPAMP_ENDPOINT_OVERRIDE" ]; then
+            fail "--opamp-endpoint can only be used with -s/--supervisor"
         fi
         if [ -n "$SUPERVISOR_BASE_CONFIG_PATH" ]; then
             fail "--supervisor-base-config can only be used with -s/--supervisor"

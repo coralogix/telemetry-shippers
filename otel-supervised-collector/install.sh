@@ -179,11 +179,11 @@ capabilities:
   reports_own_traces: true
   reports_health: true
   accepts_remote_config: true
-  reports_remote_config: true
 
 agent:
   executable: /usr/local/bin/otelcol-contrib
   passthrough_logs: true
+  config_apply_timeout: 30s
 
   description:
     non_identifying_attributes:

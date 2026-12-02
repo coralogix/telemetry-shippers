@@ -15,11 +15,11 @@ capabilities:
   reports_own_traces: true
   reports_health: true
   accepts_remote_config: true
-  reports_remote_config: true
 
 agent:
   executable: /otelcol-ebpf-profiler
   passthrough_logs: true
+  config_apply_timeout: 30s
 
   # Enable alpha profiles pipeline support in the Collector.
   args:

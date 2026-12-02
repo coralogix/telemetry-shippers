@@ -6,10 +6,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.136.5
+    helm.sh/chart: opentelemetry-agent-0.143.10
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: ecs-ec2-integration/charts/opentelemetry-ebpf-profiler/templates/serviceaccount.yaml
@@ -19,10 +19,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-ebpf-profiler
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-ebpf-profiler-0.136.5
+    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.10
     app.kubernetes.io/name: opentelemetry-ebpf-profiler
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: ecs-ec2-integration/charts/opentelemetry-agent/templates/configmap-agent.yaml
@@ -32,10 +32,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.136.5
+    helm.sh/chart: opentelemetry-agent-0.143.10
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 data:
   relay: |
@@ -179,14 +179,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
         metrics:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -206,13 +206,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
       coralogix/resource_catalog:
         application_name: resource
         domain: eu1.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -237,7 +237,11 @@ data:
           non_identifying_attributes:
             cx.agent.type: agent
             cx.cluster.name: ''
-            helm.chart.opentelemetry-agent.version: 0.136.5
+            cx.provider.name: aws
+            helm.chart.opentelemetry-agent.version: 0.143.10
+        capabilities:
+          accepts_restart_command: false
+        reports_raw_config: true
         server:
           http:
             endpoint: https://ingress.eu1.coralogix.com/opamp/v1
@@ -334,8 +338,7 @@ data:
         trace_statements:
         - context: resource
           statements:
-          - keep_keys(resource.attributes, ["service.name", "k8s.cluster.name", "host.name",
-            "deployment.environment.name"])
+          - keep_keys(resource.attributes, ["service.name","service.namespace","cx.cluster.name","k8s.cluster.name","host.name","deployment.environment.name","deployment.environment.type"])
       transform/db:
         error_mode: silent
         trace_statements:
@@ -347,8 +350,7 @@ data:
         trace_statements:
         - context: resource
           statements:
-          - keep_keys(resource.attributes, ["service.name", "k8s.cluster.name", "host.name",
-            "deployment.environment.name"])
+          - keep_keys(resource.attributes, ["service.name","service.namespace","cx.cluster.name","k8s.cluster.name","host.name","deployment.environment.name","deployment.environment.type"])
         - context: span
           statements:
           - set(attributes["db.system"], attributes["db.system.name"]) where attributes["db.system.name"]
@@ -557,6 +559,19 @@ data:
           - set(span.attributes["http.response.status_code"], span.attributes["http.status_code"])
             where span.attributes["http.response.status_code"] == nil and span.attributes["http.status_code"]
             != nil
+          - set(span.cache["rpc_status"], span.attributes["rpc.response.status_code"])
+            where span.attributes["rpc.response.status_code"] != nil
+          - set(span.cache["rpc_status"], span.attributes["rpc.status_code"]) where span.attributes["rpc.status_code"]
+            != nil
+          - 'set(span.cache["grpc_codes"], {"OK": 0, "CANCELLED": 1, "UNKNOWN": 2, "INVALID_ARGUMENT":
+            3, "DEADLINE_EXCEEDED": 4, "NOT_FOUND": 5, "ALREADY_EXISTS": 6, "PERMISSION_DENIED":
+            7, "RESOURCE_EXHAUSTED": 8, "FAILED_PRECONDITION": 9, "ABORTED": 10, "OUT_OF_RANGE":
+            11, "UNIMPLEMENTED": 12, "INTERNAL": 13, "UNAVAILABLE": 14, "DATA_LOSS": 15,
+            "UNAUTHENTICATED": 16}) where span.cache["rpc_status"] != nil'
+          - set(span.attributes["rpc.grpc.status_code"], span.cache["grpc_codes"][span.cache["rpc_status"]])
+            where span.attributes["rpc.grpc.status_code"] == nil and span.cache["rpc_status"]
+            != nil and (span.attributes["rpc.system"] == "grpc" or span.attributes["rpc.system.name"]
+            == "grpc") and span.cache["grpc_codes"][span.cache["rpc_status"]] != nil
       transform/spanmetrics:
         error_mode: silent
         metric_statements:
@@ -571,9 +586,24 @@ data:
           - set(datapoint.attributes["status.code"], "STATUS_CODE_UNSET") where datapoint.attributes["status.code"]
             == nil and instrumentation_scope.name == "spanmetricsconnector" and (datapoint.attributes["otel.status_code"]
             == "UNSET" or datapoint.attributes["otel.status_code"] == nil)
+        trace_statements:
+        - context: resource
+          statements:
+          - set(resource.attributes["service.namespace"], resource.attributes["k8s.namespace.name"])
+            where resource.attributes["service.namespace"] == nil and resource.attributes["k8s.namespace.name"]
+            != nil
+          - set(resource.attributes["cx.cluster.name"], resource.attributes["k8s.cluster.name"])
+            where resource.attributes["cx.cluster.name"] == nil and resource.attributes["k8s.cluster.name"]
+            != nil
+          - set(resource.attributes["cx.cluster.name"], resource.attributes["aws.ecs.cluster.name"])
+            where resource.attributes["cx.cluster.name"] == nil and resource.attributes["aws.ecs.cluster.name"]
+            != nil
+          - set(resource.attributes["cx.cluster.name"], resource.attributes["aws.ecs.cluster.arn"])
+            where resource.attributes["cx.cluster.name"] == nil and resource.attributes["aws.ecs.cluster.arn"]
+            != nil
     receivers:
       awsecscontainermetricsd: {}
-      filelog:
+      file_log:
         force_flush_period: 0
         include:
         - /hostfs/var/lib/docker/containers/*/*.log
@@ -607,13 +637,20 @@ data:
           to: resource["log.file.path"]
           type: move
         start_at: end
-      hostmetrics:
+      host_metrics:
         collection_interval: '30s'
         root_path: /
         scrapers:
           cpu:
             metrics:
+              system.cpu.time:
+                attributes:
+                - cpu
+                - state
               system.cpu.utilization:
+                attributes:
+                - cpu
+                - state
                 enabled: true
           disk: null
           filesystem:
@@ -719,7 +756,7 @@ data:
           - transform/reduce
           - batch
           receivers:
-          - filelog
+          - file_log
           - otlp
         logs/resource_catalog:
           exporters:
@@ -731,7 +768,7 @@ data:
           - resourcedetection/region
           - transform/entity-event
           receivers:
-          - hostmetrics
+          - host_metrics
         metrics:
           exporters:
           - coralogix
@@ -745,7 +782,7 @@ data:
           - transform/prometheus
           - batch
           receivers:
-          - hostmetrics
+          - host_metrics
           - spanmetrics
           - spanmetrics/db
           - prometheus
@@ -843,10 +880,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-ebpf-profiler-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-ebpf-profiler-0.136.5
+    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.10
     app.kubernetes.io/name: opentelemetry-ebpf-profiler
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 data:
   relay: |
@@ -865,14 +902,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
         metrics:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -892,7 +929,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.49
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.74
     extensions:
       health_check:
         endpoint: ${env:MY_POD_IP}:13133
@@ -902,7 +939,11 @@ data:
           non_identifying_attributes:
             cx.agent.type: agent
             cx.cluster.name: ''
-            helm.chart.opentelemetry-ebpf-profiler.version: 0.136.5
+            cx.provider.name: aws
+            helm.chart.opentelemetry-ebpf-profiler.version: 0.143.10
+        capabilities:
+          accepts_restart_command: false
+        reports_raw_config: true
         server:
           http:
             endpoint: https://ingress.eu1.coralogix.com/opamp/v1
@@ -956,7 +997,6 @@ data:
             != ""
     receivers:
       profiling:
-        off_cpu_threshold: 0
         probabilistic_interval: 1m
         probabilistic_threshold: 100
         reporter_interval: '30s'
@@ -989,10 +1029,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.136.5
+    helm.sh/chart: opentelemetry-agent-0.143.10
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   selector:
@@ -1005,15 +1045,12 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 4322b61eb7401de7599f80f2a502b80b12ac4c01f4735c3f38b1da48da93151e
-        
+        checksum/config: 7d5a81208744b64020477d8e505d2916cc75ce933aed8a996b4083a36ab06dbb
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: ecs-ec2-example
         component: agent-collector
-        
     spec:
-      
       serviceAccountName: ecs-ec2-example-opentelemetry-agent
       securityContext:
         {}
@@ -1026,7 +1063,7 @@ spec:
             runAsUser: 0
             runAsGroup: 0
             privileged: true
-          image: "coralogixrepo/coralogix-otel-collector:v0.5.12"
+          image: "coralogixrepo/coralogix-otel-collector:v0.5.18"
           imagePullPolicy: IfNotPresent
           ports:
             - name: jaeger-binary
@@ -1124,10 +1161,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-ebpf-profiler-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-ebpf-profiler-0.136.5
+    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.10
     app.kubernetes.io/name: opentelemetry-ebpf-profiler
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.156.0"
+    app.kubernetes.io/version: "0.165.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   selector:
@@ -1140,15 +1177,12 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: f0287aa7f4a509ccf496a8436ddca3ebb0d3f89c8e705551a3dd482a65b8302e
-        
+        checksum/config: a14076c38ddfe972c000649aeb87726a21850ae2d895ceb90e41843d2bb85d1e
       labels:
         app.kubernetes.io/name: opentelemetry-ebpf-profiler
         app.kubernetes.io/instance: ecs-ec2-example
         component: agent-collector
-        
     spec:
-      
       serviceAccountName: ecs-ec2-example-opentelemetry-ebpf-profiler
       securityContext:
         {}
@@ -1162,7 +1196,7 @@ spec:
             runAsUser: 0
             runAsGroup: 0
             privileged: true
-          image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-ebpf-profiler:0.156.0"
+          image: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-ebpf-profiler:0.165.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: otlp

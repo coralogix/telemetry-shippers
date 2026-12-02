@@ -13,6 +13,7 @@
 #   -v, --version <version>       OTEL Collector version (default: latest from Coralogix Helm chart)
 #   -c, --config <path>           Path to custom configuration file (disabled with --supervisor)
 #   -s, --supervisor              Install with OpAMP Supervisor mode
+#   --disable-package-upgrades    Disable Collector package upgrades in Supervisor mode
 #   --memory-limit <MiB>          Total memory in MiB to allocate to the collector (default: 512)
 #                                  Config must reference: ${env:OTEL_MEMORY_LIMIT_MIB}
 #                                  (ignored in supervisor mode)
@@ -49,6 +50,9 @@ BINARY_NAME="otelcol-contrib"
 BINARY_PATH_LINUX="/usr/bin/${BINARY_NAME}"
 
 BINARY_PATH_DARWIN="/usr/local/bin/${BINARY_NAME}"
+MANAGED_COLLECTOR_PATH="/var/lib/opampsupervisor/${BINARY_NAME}"
+SUPERVISOR_COLLECTOR_PATH="$BINARY_PATH_DARWIN"
+SUPERVISOR_CAPABILITIES_FILE="/etc/systemd/system/opampsupervisor.service.d/collector-capabilities.conf"
 CONFIG_DIR="/etc/otelcol-contrib"
 CONFIG_FILE="${CONFIG_DIR}/config.yaml"
 LOG_DIR="/var/log/otel-collector"
@@ -58,10 +62,12 @@ OTEL_SUPERVISOR_RELEASES_BASE_URL="https://github.com/coralogix/opentelemetry-co
 OTEL_COLLECTOR_CHECKSUMS_FILE="opentelemetry-collector-releases_otelcol-contrib_checksums.txt"
 OTEL_SUPERVISOR_CHECKSUMS_FILE="checksums.txt"
 OTEL_SUPERVISOR_CORALOGIX_MIN_VERSION="0.146.0"
+OTEL_SUPERVISOR_PACKAGE_UPGRADES_MIN_VERSION="0.162.0"
 CHART_YAML_URL="https://raw.githubusercontent.com/coralogix/opentelemetry-helm-charts/main/charts/opentelemetry-collector/Chart.yaml"
 
 LAUNCHD_PLIST_DAEMON="/Library/LaunchDaemons/com.coralogix.otelcol.plist"
 LAUNCHD_PLIST_AGENT="${HOME}/Library/LaunchAgents/com.coralogix.otelcol.plist"
+SUPERVISOR_LAUNCHD_PLIST="/Library/LaunchDaemons/com.coralogix.opampsupervisor.plist"
 LAUNCHD_PLIST=""
 
 
@@ -69,6 +75,7 @@ VERSION=""
 CUSTOM_CONFIG_PATH=""
 SUPERVISOR_MODE=false
 SUPERVISOR_BASE_CONFIG_PATH=""
+OPAMP_ATTRIBUTES=()
 UNINSTALL_MODE=false
 PURGE=false
 MACOS_INSTALL_TYPE="daemon"
@@ -80,6 +87,7 @@ USER_SET_MEMORY_LIMIT=false
 USER_SET_LISTEN_INTERFACE=false
 ENABLE_CAPABILITIES=false
 DISABLE_CAPABILITIES_FLAG=false
+DISABLE_PACKAGE_UPGRADES=false
 
 if [ "$UID" = "0" ] || [ "$(id -u)" -eq 0 ]; then
     SUDO_CMD=""
@@ -221,6 +229,7 @@ Options:
     -c, --config <path>           Path to custom configuration file
                                   (not available with -s/--supervisor)
     -s, --supervisor              Install with OpAMP Supervisor mode
+    --disable-package-upgrades     Disable Collector package upgrades in Supervisor mode
                                   (config is managed by the OpAMP server)
     --memory-limit <MiB>          Total memory in MiB to allocate to the collector
                                   Sets OTEL_MEMORY_LIMIT_MIB environment variable
@@ -242,6 +251,7 @@ Options:
                                   (default: same as --version)
     --collector-version <ver>     Collector version (supervisor mode only)
                                   (default: same as --version)
+    --opamp-attribute <key=value> Add a repeatable Supervisor non-identifying agent attribute
     --uninstall                   Uninstall the collector
                                   (use --purge to remove all data)
     --purge                       Remove all data when uninstalling
@@ -266,6 +276,11 @@ Examples:
 
     # Install with supervisor
     CORALOGIX_DOMAIN="your-domain" CORALOGIX_PRIVATE_KEY="your-key" bash -c "$(curl -sSL https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.sh)" -- -s
+
+    # Install with Fleet Management selector attributes
+    CORALOGIX_DOMAIN="your-domain" CORALOGIX_PRIVATE_KEY="your-key" $0 -s \\
+        --opamp-attribute fleet.test.id=fleet-demo \\
+        --opamp-attribute 'deployment.environment=staging blue'
 
     # Install with supervisor using specific versions
     CORALOGIX_DOMAIN="your-domain" CORALOGIX_PRIVATE_KEY="your-key" bash -c "$(curl -sSL https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.sh)" -- -s --supervisor-version 0.140.1 --collector-version 0.140.0
@@ -577,7 +592,7 @@ is_installed() {
             if [ -f "$BINARY_PATH_LINUX" ]; then
                 return 0
             fi
-            if [ -f "/usr/local/bin/otelcol-contrib" ]; then
+            if [ -f "$SUPERVISOR_COLLECTOR_PATH" ] || $SUDO_CMD test -f "$MANAGED_COLLECTOR_PATH"; then
                 return 0
             fi
             ;;
@@ -597,6 +612,7 @@ is_installed() {
 }
 
 get_empty_collector_config() {
+    local reports_raw_config="${1:-false}"
     cat <<'EOF'
 receivers:
   nop:
@@ -607,6 +623,16 @@ exporters:
 extensions:
   health_check:
     endpoint: 127.0.0.1:13133
+EOF
+
+    if [ "$reports_raw_config" = true ]; then
+        cat <<'EOF'
+  opamp:
+    reports_raw_config: true
+EOF
+    fi
+
+    cat <<'EOF'
 
 service:
   extensions:
@@ -846,7 +872,7 @@ create_installation_summary() {
         
         if [ "$mode" = "supervisor" ]; then
             echo "Supervisor Service: opampsupervisor"
-            echo "Collector Binary: /usr/local/bin/otelcol-contrib"
+            echo "Collector Binary: $SUPERVISOR_COLLECTOR_PATH"
             echo "Supervisor Config: /etc/opampsupervisor/config.yaml"
             echo "Collector Config: /etc/opampsupervisor/collector.yaml"
             echo "Effective Config: /var/lib/opampsupervisor/effective.yaml"
@@ -861,10 +887,12 @@ create_installation_summary() {
                 echo ""
                 # Check if capabilities are actually set
                 local caps_enabled=false
-                if command -v getcap >/dev/null 2>&1; then
-                    if getcap /usr/local/bin/otelcol-contrib 2>/dev/null | grep -q "cap_sys_ptrace\|cap_dac_read_search"; then
-                        caps_enabled=true
-                    fi
+                local caps_check=(getcap "$SUPERVISOR_COLLECTOR_PATH")
+                if [ "$SUPERVISOR_COLLECTOR_PATH" = "$MANAGED_COLLECTOR_PATH" ]; then
+                    caps_check=(systemctl show -p AmbientCapabilities opampsupervisor)
+                fi
+                if "${caps_check[@]}" 2>/dev/null | grep -qi 'cap_sys_ptrace'; then
+                    caps_enabled=true
                 fi
                 
                 if [ "$caps_enabled" = true ]; then
@@ -882,7 +910,7 @@ create_installation_summary() {
                 echo "  - CAP_DAC_READ_SEARCH (for reading process information)"
                 echo ""
                 echo "To verify capabilities:"
-                echo "  getcap /usr/local/bin/otelcol-contrib"
+                echo "  ${caps_check[*]}"
                 echo ""
                 echo "To disable capabilities (not recommended):"
                 echo "  Reinstall with: --disable-capabilities flag"
@@ -1322,6 +1350,18 @@ install_supervisor() {
     local supervisor_ver="$1"
     local collector_ver="$2"
     local arch="$3"
+    local accepts_packages="$4"
+    if [ "$(detect_os)" = "darwin" ]; then
+        local name="opampsupervisor_${supervisor_ver}_darwin_${arch}"
+        local checksum
+        install_collector_darwin "$collector_ver" "$arch"
+        checksum=$(get_supervisor_checksum "$supervisor_ver" "$name")
+        download "$(get_supervisor_release_url_prefix "$supervisor_ver")/${name}" "$name" "$checksum"
+        $SUDO_CMD install -m 0755 "$name" /usr/local/bin/opampsupervisor
+        $SUDO_CMD mkdir -p /etc/opampsupervisor /var/lib/opampsupervisor /var/log/opampsupervisor
+        configure_supervisor "$accepts_packages"
+        return
+    fi
     local pkg_type
     pkg_type=$(detect_pkg_type)
     
@@ -1341,21 +1381,6 @@ install_supervisor() {
     
     log "Extracting Collector..."
     tar -xzf "$tar_name" >/dev/null 2>&1 || fail "Extraction failed for $tar_name"
-    
-    if [ ! -x ./otelcol-contrib ]; then
-        fail "Expected otelcol-contrib binary after extraction."
-    fi
-    
-    log "Placing Collector binary into /usr/local/bin..."
-    $SUDO_CMD install -m 0755 ./otelcol-contrib /usr/local/bin/otelcol-contrib || fail "Failed to install Collector binary"
-    
-    if ! /usr/local/bin/otelcol-contrib --version >/dev/null 2>&1; then
-        fail "Installation verification failed: The binary at /usr/local/bin/otelcol-contrib exists but cannot be executed."
-    fi
-
-    if [ "$ENABLE_CAPABILITIES" = true ]; then
-        configure_process_metrics_permissions "/usr/local/bin/otelcol-contrib" "capabilities" || true
-    fi
 
     log "Creating required directories for supervisor..."
     $SUDO_CMD mkdir -p /etc/opampsupervisor
@@ -1409,13 +1434,36 @@ install_supervisor() {
         fi
     fi
     
-    $SUDO_CMD systemctl stop opampsupervisor 2>/dev/null || true
-    
-    configure_supervisor
+    $SUDO_CMD systemctl stop opampsupervisor
+
+    # The systemd service sets ownership of its state directory on startup.
+    log "Installing Collector binary at $SUPERVISOR_COLLECTOR_PATH..."
+    $SUDO_CMD install -D -T -m 0755 ./otelcol-contrib "$SUPERVISOR_COLLECTOR_PATH"
+
+    if [ "$accepts_packages" = true ] && [ "$ENABLE_CAPABILITIES" = true ]; then
+        # File capabilities are lost when the Supervisor replaces the Collector.
+        $SUDO_CMD install -D -T -m 0644 /dev/stdin "$SUPERVISOR_CAPABILITIES_FILE" <<'EOF'
+[Service]
+AmbientCapabilities=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+EOF
+    else
+        $SUDO_CMD rm -f "$SUPERVISOR_CAPABILITIES_FILE"
+        if [ "$ENABLE_CAPABILITIES" = true ]; then
+            configure_process_metrics_permissions "$SUPERVISOR_COLLECTOR_PATH" "capabilities" || true
+        fi
+    fi
+
+    configure_supervisor "$accepts_packages"
+    $SUDO_CMD runuser -u opampsupervisor -- "$SUPERVISOR_COLLECTOR_PATH" --version >/dev/null 2>&1 ||
+        fail "Could not run the installed Collector at $SUPERVISOR_COLLECTOR_PATH"
 }
 
 configure_supervisor() {
     log "Configuring OpAMP Supervisor..."
+    local package_capability=""
+    if [ "$1" = true ]; then
+        package_capability=$'\n  accepts_packages: true'
+    fi
     
     local domain="${CORALOGIX_DOMAIN}"
     
@@ -1436,15 +1484,28 @@ capabilities:
   reports_own_traces: true
   reports_health: true
   accepts_remote_config: true
-  reports_remote_config: true
+  accepts_restart_command: true${package_capability}
 
 agent:
-  executable: /usr/local/bin/otelcol-contrib
+  executable: $SUPERVISOR_COLLECTOR_PATH
   passthrough_logs: true
+  config_apply_timeout: 30s
   description:
     non_identifying_attributes:
       service.name: "opentelemetry-collector"
       cx.agent.type: "standalone"
+EOF
+
+    local attribute key value
+    if [ "${#OPAMP_ATTRIBUTES[@]}" -gt 0 ]; then
+        for attribute in "${OPAMP_ATTRIBUTES[@]}"; do
+            key="${attribute%%=*}"
+            value="${attribute#*=}"
+            printf '      %s: %s\n' "$(yaml_quote "$key")" "$(yaml_quote "$value")" | $SUDO_CMD tee -a /etc/opampsupervisor/config.yaml >/dev/null
+        done
+    fi
+
+    $SUDO_CMD tee -a /etc/opampsupervisor/config.yaml >/dev/null <<EOF
   config_files:
     - /etc/opampsupervisor/collector.yaml
   args: []
@@ -1483,7 +1544,11 @@ EOF
         log "Base config will be merged with remote configuration from Fleet Manager"
     else
         log "Using default empty base config"
-        get_empty_collector_config | $SUDO_CMD tee /etc/opampsupervisor/collector.yaml >/dev/null
+        local reports_raw_config=false
+        if version_at_least "$collector_ver" "0.161.0"; then
+            reports_raw_config=true
+        fi
+        get_empty_collector_config "$reports_raw_config" | $SUDO_CMD tee /etc/opampsupervisor/collector.yaml >/dev/null
     fi
 
     if id opampsupervisor >/dev/null 2>&1; then
@@ -1525,6 +1590,26 @@ EOF
         echo "ELASTICSEARCH_PASSWORD=${ELASTICSEARCH_PASSWORD:-}"
     } | $SUDO_CMD tee -a /etc/opampsupervisor/opampsupervisor.conf >/dev/null
 
+    if [ "$(detect_os)" = "darwin" ]; then
+        local plist="$SUPERVISOR_LAUNCHD_PLIST"
+        $SUDO_CMD tee "$plist" >/dev/null <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>com.coralogix.opampsupervisor</string>
+<key>ProgramArguments</key><array><string>/usr/local/bin/opampsupervisor</string><string>--config</string><string>/etc/opampsupervisor/config.yaml</string></array>
+<key>EnvironmentVariables</key><dict><key>CORALOGIX_PRIVATE_KEY</key><string>${CORALOGIX_PRIVATE_KEY}</string><key>OTEL_MEMORY_LIMIT_MIB</key><string>${MEMORY_LIMIT_MIB}</string><key>OTEL_LISTEN_INTERFACE</key><string>${LISTEN_INTERFACE}</string></dict>
+<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
+<key>StandardOutPath</key><string>/var/log/opampsupervisor/opampsupervisor.log</string><key>StandardErrorPath</key><string>/var/log/opampsupervisor/opampsupervisor.log</string>
+</dict></plist>
+EOF
+        $SUDO_CMD chmod 644 "$plist"
+        $SUDO_CMD launchctl bootout system "$plist" 2>/dev/null || true
+        $SUDO_CMD launchctl bootstrap system "$plist"
+        $SUDO_CMD launchctl print system/com.coralogix.opampsupervisor >/dev/null || fail "Supervisor LaunchDaemon did not start"
+        log "Supervisor configured and started"
+        return
+    fi
     $SUDO_CMD systemctl daemon-reload
     $SUDO_CMD systemctl enable opampsupervisor
     $SUDO_CMD systemctl restart opampsupervisor
@@ -1532,6 +1617,32 @@ EOF
     log "Supervisor configured and started"
     
     verify_supervisor
+}
+
+add_opamp_attribute() {
+    local attribute="$1"
+    local key value existing
+
+    [[ "$attribute" == *=* ]] || fail "--opamp-attribute must use KEY=VALUE"
+    key="${attribute%%=*}"
+    value="${attribute#*=}"
+    [ -n "$key" ] && [ -n "$value" ] || fail "--opamp-attribute must use non-empty KEY=VALUE"
+    [[ "$key" != *$'\n'* && "$key" != *$'\r'* && "$value" != *$'\n'* && "$value" != *$'\r'* ]] || fail "--opamp-attribute keys and values cannot contain newlines"
+    case "$key" in service.name|cx.agent.type) fail "--opamp-attribute cannot override built-in attribute: $key" ;; esac
+    if [ "${#OPAMP_ATTRIBUTES[@]}" -gt 0 ]; then
+        for existing in "${OPAMP_ATTRIBUTES[@]}"; do
+            [ "${existing%%=*}" != "$key" ] || fail "--opamp-attribute duplicate key: $key"
+        done
+    fi
+    OPAMP_ATTRIBUTES+=("$attribute")
+}
+
+yaml_quote() {
+    local value="$1"
+    value="${value//\\/\\\\}"
+    value="${value//\"/\\\"}"
+    value="${value//$'\t'/\\t}"
+    printf '"%s"' "$value"
 }
 
 verify_supervisor() {
@@ -1558,7 +1669,7 @@ verify_supervisor() {
     
     attempt=0
     while [ $attempt -lt $max_attempts ]; do
-        if pgrep -f "/usr/local/bin/otelcol-contrib.*effective.yaml" >/dev/null 2>&1; then
+        if pgrep -f "$SUPERVISOR_COLLECTOR_PATH.*effective.yaml" >/dev/null 2>&1; then
             log "Collector process is running (managed by supervisor)"
             break
         fi
@@ -1679,6 +1790,12 @@ detect_macos_install_type() {
 }
 
 stop_service_darwin() {
+    if [ -f "$SUPERVISOR_LAUNCHD_PLIST" ]; then
+        log "Stopping Supervisor LaunchDaemon..."
+        $SUDO_CMD launchctl bootout system "$SUPERVISOR_LAUNCHD_PLIST" 2>/dev/null || true
+        $SUDO_CMD rm -f "$SUPERVISOR_LAUNCHD_PLIST" /usr/local/bin/opampsupervisor
+        return
+    fi
     # Stop LaunchAgent (user-level) using modern bootout
     if [ -f "$LAUNCHD_PLIST_AGENT" ]; then
         log "Stopping LaunchAgent..."
@@ -1710,10 +1827,7 @@ remove_package_linux() {
             ;;
     esac
     
-    if [ -f "/usr/local/bin/otelcol-contrib" ]; then
-        log "Removing supervisor binary: /usr/local/bin/otelcol-contrib"
-        $SUDO_CMD rm -f "/usr/local/bin/otelcol-contrib"
-    fi
+    $SUDO_CMD rm -f "$SUPERVISOR_COLLECTOR_PATH" "$MANAGED_COLLECTOR_PATH"
     
     if [ -d "/etc/systemd/system/opampsupervisor.service.d" ]; then
         log "Removing supervisor systemd override directory"
@@ -1848,6 +1962,9 @@ uninstall_main() {
             ;;
         darwin)
             stop_service_darwin
+            if [ ! -f "$SUPERVISOR_LAUNCHD_PLIST" ] && [ -f /usr/local/bin/opampsupervisor ]; then
+                $SUDO_CMD rm -f /usr/local/bin/opampsupervisor
+            fi
             remove_launchd_plist
             remove_binary "$os"
             ;;
@@ -1910,6 +2027,10 @@ parse_args() {
                 DISABLE_CAPABILITIES_FLAG=true
                 shift
                 ;;
+            --disable-package-upgrades)
+                DISABLE_PACKAGE_UPGRADES=true
+                shift
+                ;;
             --supervisor-version)
                 SUPERVISOR_VERSION_FLAG="$2"
                 shift 2
@@ -1924,6 +2045,11 @@ parse_args() {
                     SUPERVISOR_BASE_CONFIG_PATH="${PWD}/${SUPERVISOR_BASE_CONFIG_PATH}"
                 fi
                 SUPERVISOR_BASE_CONFIG_PATH=$(cd "$(dirname "$SUPERVISOR_BASE_CONFIG_PATH")" 2>/dev/null && pwd)/$(basename "$SUPERVISOR_BASE_CONFIG_PATH") 2>/dev/null || SUPERVISOR_BASE_CONFIG_PATH="$2"
+                shift 2
+                ;;
+            --opamp-attribute)
+                [ $# -ge 2 ] || fail "--opamp-attribute requires KEY=VALUE"
+                add_opamp_attribute "$2"
                 shift 2
                 ;;
             --uninstall)
@@ -2014,9 +2140,6 @@ main() {
     fi
     
     if [ "$SUPERVISOR_MODE" = true ]; then
-        if [ "$os" != "linux" ]; then
-            fail "Supervisor mode is currently only supported on Linux"
-        fi
         if [ -z "${CORALOGIX_DOMAIN:-}" ]; then
             fail "CORALOGIX_DOMAIN is required for supervisor mode"
         fi
@@ -2025,11 +2148,17 @@ main() {
         if [ -n "$SUPERVISOR_VERSION_FLAG" ]; then
             fail "--supervisor-version can only be used with -s/--supervisor"
         fi
+        if [ "$DISABLE_PACKAGE_UPGRADES" = true ]; then
+            fail "--disable-package-upgrades can only be used with -s/--supervisor"
+        fi
         if [ -n "$COLLECTOR_VERSION_FLAG" ]; then
             fail "--collector-version can only be used with -s/--supervisor"
         fi
         if [ -n "$SUPERVISOR_BASE_CONFIG_PATH" ]; then
             fail "--supervisor-base-config can only be used with -s/--supervisor"
+        fi
+        if [ "${#OPAMP_ATTRIBUTES[@]}" -gt 0 ]; then
+            fail "--opamp-attribute can only be used with -s/--supervisor"
         fi
     fi
     
@@ -2062,7 +2191,7 @@ Remove the 'opamp' extension from your config file: $SUPERVISOR_BASE_CONFIG_PATH
         
         # Prevent mode switching between regular and supervisor
         if command -v systemctl >/dev/null 2>&1; then
-            if [ "$SUPERVISOR_MODE" != true ] && [ -f "/usr/local/bin/otelcol-contrib" ]; then
+            if [ "$SUPERVISOR_MODE" != true ] && { [ -f "$SUPERVISOR_COLLECTOR_PATH" ] || $SUDO_CMD test -f "$MANAGED_COLLECTOR_PATH"; }; then
                 fail "Cannot upgrade: Supervisor mode is installed. Please uninstall first, then install regular mode."
             fi
             
@@ -2107,7 +2236,14 @@ Remove the 'opamp' extension from your config file: $SUPERVISOR_BASE_CONFIG_PATH
         log "Supervisor version: $supervisor_ver"
         log "Collector version: $collector_ver"
         
-        install_supervisor "$supervisor_ver" "$collector_ver" "$arch"
+        local accepts_packages=false
+        if [ "$DISABLE_PACKAGE_UPGRADES" != true ] && version_at_least "$supervisor_ver" "$OTEL_SUPERVISOR_PACKAGE_UPGRADES_MIN_VERSION"; then
+            accepts_packages=true
+            if [ "$os" = "linux" ]; then
+                SUPERVISOR_COLLECTOR_PATH="$MANAGED_COLLECTOR_PATH"
+            fi
+        fi
+        install_supervisor "$supervisor_ver" "$collector_ver" "$arch" "$accepts_packages"
         
         # Wait for effective config to be generated (with timeout)
         local max_wait=10
@@ -2154,7 +2290,7 @@ Installation complete with supervisor mode!
 Supervisor Version: $supervisor_ver
 Collector Version: $collector_ver
 Supervisor Service: opampsupervisor
-Collector Binary: /usr/local/bin/otelcol-contrib
+Collector Binary: $SUPERVISOR_COLLECTOR_PATH
 Supervisor Config: /etc/opampsupervisor/config.yaml
 Collector Config: /etc/opampsupervisor/collector.yaml
 Effective Config: /var/lib/opampsupervisor/effective.yaml

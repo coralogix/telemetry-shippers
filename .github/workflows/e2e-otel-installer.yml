@@ -50,10 +50,14 @@ jobs:
           filters: |
             standalone:
               - 'otel-installer/standalone/**'
+              - '.github/workflows/e2e-otel-installer.yml'
             docker:
               - 'otel-installer/docker/**'
+              - 'otel-installer/docker/e2e-test/**'
+              - '.github/workflows/e2e-otel-installer.yml'
             windows:
               - 'otel-installer/windows/**'
+              - '.github/workflows/e2e-otel-installer.yml'
       - id: set-outputs
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -244,16 +248,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Install supervisor mode
-        run: sudo CORALOGIX_DOMAIN="${CORALOGIX_DOMAIN}" CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh -s
+      - name: Install supervisor mode with /tmp mounted noexec
+        run: |
+          sudo CORALOGIX_DOMAIN="${CORALOGIX_DOMAIN}" CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" \
+            unshare --mount -- bash -ec '
+              mount --bind /tmp /tmp
+              mount -o remount,bind,noexec /tmp
+              exec bash "$@"
+            ' bash ./otel-installer/standalone/coralogix-otel-collector.sh -s \
+            --opamp-attribute fleet.test.id=fleet-demo \
+            --opamp-attribute 'deployment.environment=staging=blue'
+
+      - name: Verify Supervisor attributes
+        run: |
+          sudo grep -Fx '  accepts_packages: true' /etc/opampsupervisor/config.yaml
+          sudo grep -Fx '      service.name: "opentelemetry-collector"' /etc/opampsupervisor/config.yaml
+          sudo grep -Fx '      cx.agent.type: "standalone"' /etc/opampsupervisor/config.yaml
+          sudo grep -Fx '      "fleet.test.id": "fleet-demo"' /etc/opampsupervisor/config.yaml
+          sudo grep -Fx '      "deployment.environment": "staging=blue"' /etc/opampsupervisor/config.yaml
         
       - name: Verify supervisor running
         run: sudo systemctl is-active opampsupervisor
       
-      - name: Verify capabilities auto-enabled in supervisor mode
+      - name: Verify Supervisor can replace the Collector and passes Linux capabilities to it
         run: |
-          getcap /usr/local/bin/otelcol-contrib | grep -q "cap_sys_ptrace" || (echo "CAP_SYS_PTRACE not set" && exit 1)
-          getcap /usr/local/bin/otelcol-contrib | grep -q "cap_dac_read_search" || (echo "CAP_DAC_READ_SEARCH not set" && exit 1)
+          sudo grep -Fx '  executable: /var/lib/opampsupervisor/otelcol-contrib' /etc/opampsupervisor/config.yaml
+          sudo -u opampsupervisor test -w /var/lib/opampsupervisor
+          sudo -u opampsupervisor /var/lib/opampsupervisor/otelcol-contrib --version
+          capabilities=$(systemctl show --value -p AmbientCapabilities opampsupervisor)
+          grep -qw cap_sys_ptrace <<< "$capabilities"
+          grep -qw cap_dac_read_search <<< "$capabilities"
       
       - name: Verify opampsupervisor.conf exists
         run: |
@@ -278,7 +302,12 @@ jobs:
             --supervisor-version 0.140.0 --collector-version 0.140.0
         
       - name: Verify supervisor running
-        run: sudo systemctl is-active opampsupervisor
+        run: |
+          sudo systemctl is-active opampsupervisor
+          if sudo grep -q 'accepts_packages:' /etc/opampsupervisor/config.yaml; then
+            echo "Old Supervisor versions do not support accepts_packages"
+            exit 1
+          fi
       
       - name: Verify capabilities auto-enabled in supervisor mode
         run: |
@@ -288,13 +317,17 @@ jobs:
       - name: Uninstall
         run: sudo bash ./otel-installer/standalone/coralogix-otel-collector.sh --uninstall
       
-      - name: Install supervisor with --disable-capabilities
+      - name: Install supervisor with package upgrades and Linux capabilities disabled
         run: |
           sudo CORALOGIX_DOMAIN="${CORALOGIX_DOMAIN}" CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" \
-            bash ./otel-installer/standalone/coralogix-otel-collector.sh -s --disable-capabilities
+            bash ./otel-installer/standalone/coralogix-otel-collector.sh -s --disable-package-upgrades --disable-capabilities
       
-      - name: Verify capabilities NOT set with --disable-capabilities in supervisor mode
+      - name: Verify both opt-outs
         run: |
+          if sudo grep -q 'accepts_packages:' /etc/opampsupervisor/config.yaml; then
+            echo "Package upgrades should be disabled"
+            exit 1
+          fi
           if getcap /usr/local/bin/otelcol-contrib 2>/dev/null | grep -q "cap_sys_ptrace"; then
             echo "Capabilities should not be set with --disable-capabilities flag in supervisor mode" && exit 1
           fi
@@ -310,8 +343,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Install
-        run: sudo CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh
+      - name: Install Supervisor with attributes
+        run: |
+          sudo CORALOGIX_DOMAIN="${CORALOGIX_DOMAIN}" CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" \
+            bash ./otel-installer/standalone/coralogix-otel-collector.sh --supervisor \
+            --opamp-attribute fleet.test.id=fleet-demo \
+            --opamp-attribute 'deployment.environment=staging=blue'
         
       - name: Uninstall with purge
         run: sudo bash ./otel-installer/standalone/coralogix-otel-collector.sh --uninstall --purge
@@ -331,13 +368,21 @@ jobs:
       - uses: actions/checkout@v4
       
       - name: Install
-        run: sudo CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh
+        run: |
+          sudo CORALOGIX_DOMAIN="${CORALOGIX_DOMAIN}" CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" \
+            bash ./otel-installer/standalone/coralogix-otel-collector.sh -s \
+              --opamp-attribute 'fleet.test.id=fleet-demo' \
+              --opamp-attribute 'deployment.environment=staging=blue'
         
       - name: Verify binary installed
         run: /usr/local/bin/otelcol-contrib --version
         
-      - name: Verify service registered
-        run: sudo launchctl list | grep otelcol || true
+      - name: Verify Supervisor attributes and service
+        run: |
+          sudo grep -Fx '  accepts_packages: true' /etc/opampsupervisor/config.yaml
+          sudo grep -Fx '      "fleet.test.id": "fleet-demo"' /etc/opampsupervisor/config.yaml
+          sudo grep -Fx '      "deployment.environment": "staging=blue"' /etc/opampsupervisor/config.yaml
+          sudo launchctl print system/com.coralogix.opampsupervisor
         
       - name: Uninstall
         run: sudo bash ./otel-installer/standalone/coralogix-otel-collector.sh --uninstall
@@ -453,21 +498,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Install supervisor mode
-        run: CORALOGIX_DOMAIN="${CORALOGIX_DOMAIN}" CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/docker/docker-install.sh -s
-        
-      - name: Verify container running
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: otel-installer/docker/e2e-test/go.mod
+          cache-dependency-path: otel-installer/docker/e2e-test/go.sum
+
+      - name: Run supervisor OpAMP e2e test
+        # Installs Supervisor mode against an in-process opamp-go server and
+        # asserts rendered attributes, container liveness, and AgentHealth
+        # reported over OpAMP (see supervisor_test.go).
+        working-directory: otel-installer/docker/e2e-test
+        # -count=1 defeats the go test result cache: these tests shell out to
+        # otel-installer/docker/docker-install.sh, which the cache does not
+        # track - a change to the installer must re-run the tests.
+        run: go test -count=1 -v -timeout 15m ./...
+
+      - name: Reject invalid Supervisor flags before installation
         run: |
-          sleep 5
-          docker ps | grep coralogix-otel-collector
-          
-      - name: View logs
-        if: always()
-        run: docker logs coralogix-otel-collector 2>&1 | tail -20
-          
-      - name: Uninstall
-        run: bash ./otel-installer/docker/docker-install.sh --uninstall
+          if CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/docker/docker-install.sh --opamp-attribute invalid; then
+            echo "malformed attribute unexpectedly succeeded" >&2
+            exit 1
+          fi
+          if CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/docker/docker-install.sh --opamp-attribute fleet.test.id=duplicate; then
+            echo "attribute outside supervisor mode unexpectedly succeeded" >&2
+            exit 1
+          fi
+          if CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/docker/docker-install.sh --opamp-endpoint http://127.0.0.1:4320/opamp/v1; then
+            echo "OpAMP endpoint outside supervisor mode unexpectedly succeeded" >&2
+            exit 1
+          fi
 
   #############################################
   # Windows Script Tests
@@ -593,7 +653,15 @@ jobs:
         run: |
           $env:CORALOGIX_PRIVATE_KEY = "${{ env.CORALOGIX_PRIVATE_KEY }}"
           $env:CORALOGIX_DOMAIN = "${{ env.CORALOGIX_DOMAIN }}"
-          .\otel-installer\windows\coralogix-otel-collector.ps1 -Supervisor
+          .\otel-installer\windows\coralogix-otel-collector.ps1 -Supervisor -SupervisorOpampAttribute 'fleet.test.id=fleet-demo','deployment.environment=staging=blue'
+
+      - name: Verify Supervisor attributes
+        shell: pwsh
+        run: |
+          $configPath = "${env:ProgramFiles}\OpenTelemetry OpAMP Supervisor\config.yaml"
+          foreach ($attribute in @('accepts_packages: true', 'service.name: "opentelemetry-collector"', 'cx.agent.type: "standalone"', '"fleet.test.id": "fleet-demo"', '"deployment.environment": "staging=blue"')) {
+            if (-not (Select-String -Path $configPath -SimpleMatch $attribute -Quiet)) { Write-Error "Missing $attribute"; exit 1 }
+          }
         
       - name: Verify supervisor running
         shell: pwsh

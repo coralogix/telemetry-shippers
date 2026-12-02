@@ -5,7 +5,7 @@ global:
   defaultSubsystemName: "integration"
   logLevel: "info"
   collectionInterval: "30s"
-  version: "0.0.336"
+  version: "0.0.389"
   deploymentEnvironmentName: ""
 
   extensions:
@@ -20,7 +20,8 @@ distribution: ""
 
 # Deploy the OpenTelemetry instrumentation webhook without requiring Instrumentation CRDs.
 # When enabled, supported application pods can be auto-instrumented by adding
-# instrumentation.opentelemetry.io/inject-java, inject-python, or inject-dotnet annotations.
+# instrumentation.opentelemetry.io/inject-java, inject-python, inject-dotnet,
+# inject-apache-httpd, or inject-nginx annotations.
 opentelemetry-autoinstrumentation:
   enabled: false
   # Use a stable name so webhook resources do not collide with a full operator installation.
@@ -39,9 +40,12 @@ opentelemetry-autoinstrumentation:
     config:
       # Use the static instrumentation config below instead of reading Instrumentation CRDs.
       enable-instrumentation-crds: false
+      # Nginx auto-instrumentation is disabled by default in the operator.
+      enable-nginx-auto-instrumentation: true
       instrumentations:
         spec:
           # Common exporter endpoint. Language-specific env below can override it.
+          # Apache and nginx also use this endpoint (expanded on the attach init container).
           exporter:
             endpoint: http://$(OTEL_NODE_IP):4317
           propagators:
@@ -50,23 +54,21 @@ opentelemetry-autoinstrumentation:
           sampler:
             type: parentbased_traceidratio
             argument: "1.0"
-          # OTEL_NODE_IP sends telemetry to the agent DaemonSet on the same node as the workload pod.
+          # $(OTEL_NODE_IP) sends telemetry to the agent DaemonSet on the same node as the workload pod.
+          # The operator sets OTEL_NODE_IP (status.hostIP) on every instrumented container, and on the
+          # Apache/nginx attach init container so the endpoint is expanded before the agent config is written.
           # These environment variables are injected into all auto-instrumented pods, including
           # SDK-only injection (instrumentation.opentelemetry.io/inject-sdk: "true").
           # SDK-only injection uses only these common env vars plus the exporter/sampler config above,
           # without adding init containers or language-specific agents.
           env:
-            - name: OTEL_NODE_IP
-              valueFrom:
-                fieldRef:
-                  fieldPath: status.hostIP
             - name: OTEL_TRACES_SAMPLER
               value: always_on
             - name: OTEL_LOGS_EXPORTER
               value: none
           java:
             # Image must be set explicitly because this no-CRD mode does not use CRD defaulting.
-            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.28.1
+            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.32.0
             env:
               - name: OTEL_EXPORTER_OTLP_ENDPOINT
                 value: http://$(OTEL_NODE_IP):4317
@@ -74,7 +76,7 @@ opentelemetry-autoinstrumentation:
                 value: grpc
           python:
             # Python uses HTTP/protobuf on 4318; Java and .NET use gRPC on 4317.
-            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.63b1
+            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.66b1
             env:
               - name: OTEL_EXPORTER_OTLP_ENDPOINT
                 value: http://$(OTEL_NODE_IP):4318
@@ -82,12 +84,19 @@ opentelemetry-autoinstrumentation:
                 value: http/protobuf
           dotnet:
             # .NET auto-instrumentation currently supports x64 runtimes.
-            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-dotnet:1.15.0
+            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-dotnet:1.17.0
             env:
               - name: OTEL_EXPORTER_OTLP_ENDPOINT
                 value: http://$(OTEL_NODE_IP):4317
               - name: OTEL_EXPORTER_OTLP_PROTOCOL
                 value: grpc
+          apacheHttpd:
+            # Apache HTTPD and nginx share the same autoinstrumentation image.
+            # Supported Nginx versions: 1.22.0, 1.23.0, and 1.23.1.
+            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-apache-httpd:1.0.4
+          nginx:
+            # Uses the Apache HTTPD autoinstrumentation image by design.
+            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-apache-httpd:1.0.4
   # Webhook manager runs only on Linux nodes.
   nodeSelector:
     kubernetes.io/os: linux
@@ -155,7 +164,7 @@ opentelemetry-agent:
       scrapeInterval: 30s
     image:
       repository: ghcr.io/open-telemetry/opentelemetry-operator/target-allocator
-      tag: v0.156.0
+      tag: v0.162.0
 
   # serviceAccount:
   #   # Specifies whether a service account should be created
@@ -243,6 +252,14 @@ opentelemetry-agent:
       perNode: true
       scrapeAll: false
 
+    # Scrapes the kubelet's own /metrics endpoint on the local node.
+    kubeletPrometheusMetrics:
+      enabled: false
+      # When false, keeps a curated set of kubelet health metrics. When true, keeps all kubelet metrics.
+      scrapeAll: false
+      # When true, maps kubelet labels to OpenTelemetry semantic conventions (e.g. pod -> k8s.pod.name).
+      semconv: true
+
     # deltaToCumulative:
     #   enabled: false
 
@@ -262,15 +279,18 @@ opentelemetry-agent:
       metricsExpiration: 5m
       # histogramBuckets:
       #   [1ms, 4ms, 10ms, 20ms, 50ms, 100ms, 200ms, 500ms, 1s, 2s, 5s]
+      # Optional separate buckets for DB span metrics. Empty uses histogramBuckets above.
+      # dbMetrics:
+      #   histogramBuckets: [100us, 1ms, 2ms, 5ms, 10ms, 50ms, 100ms, 250ms]
     transactions:
       enabled: true
       waitDuration: 30s
 
     #   transformStatements:
     #     - set(attributes["db.namespace"], attributes["db.name"]) where attributes["db.namespace"] == nil
-    #     - set(attributes["db.namespace"], attributes["server.address"]) where attributes["db.namespace"] == nil
-    #     - set(attributes["db.namespace"], attributes["network.peer.name"]) where attributes["db.namespace"] == nil
-    #     - set(attributes["db.namespace"], attributes["net.peer.name"]) where attributes["db.namespace"] == nil
+    #     - set(attributes["db.namespace"], attributes["server.address"]) where attributes["db.namespace"] == nil and attributes["db.system"] != nil
+    #     - set(attributes["db.namespace"], attributes["network.peer.name"]) where attributes["db.namespace"] == nil and attributes["db.system"] != nil
+    #     - set(attributes["db.namespace"], attributes["net.peer.name"]) where attributes["db.namespace"] == nil and attributes["db.system"] != nil
     #     - set(attributes["db.namespace"], attributes["db.system"]) where attributes["db.namespace"] == nil
     #     - set(attributes["db.operation.name"], attributes["db.operation"]) where attributes["db.operation.name"] == nil
     #     - set(attributes["db.collection.name"], attributes["db.sql.table"]) where attributes["db.collection.name"] == nil
@@ -407,6 +427,9 @@ opentelemetry-agent:
     # Applies semantic convention transformations.
     semconv:
       enabled: true
+    # Backfill missing DB attributes before exporting spans and generating metrics.
+    dbSemConv:
+      enabled: true
   config:
     # extensions:
     #   zpages:
@@ -444,6 +467,13 @@ opentelemetry-agent:
   tolerations:
     - operator: Exists
 
+  startupProbe:
+    failureThreshold: 12
+    initialDelaySeconds: 30
+    periodSeconds: 15
+    httpGet:
+      port: 13133
+
   resources:
     requests:
       cpu: 100m
@@ -464,6 +494,65 @@ opentelemetry-agent:
   #   enabled: true
   #   defaultRules:
   #     enabled: true
+
+# Dedicated collector for database monitoring. Configure PostgreSQL targets in
+# presets.dbMonitoring.postgresql. See values-db-monitoring.yaml for an example.
+opentelemetry-db-monitoring:
+  enabled: false
+  mode: deployment
+  fullnameOverride: coralogix-opentelemetry-db-monitoring
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+  rollout:
+    strategy: Recreate
+  hostNetwork: false
+  service:
+    enabled: false
+  ports:
+    otlp:
+      enabled: false
+    otlp-http:
+      enabled: false
+  presets:
+    dbMonitoring:
+      enabled: true
+      postgresql: []
+    otlpReceiver:
+      enabled: false
+    coralogixExporter:
+      enabled: true
+      privateKey: ${env:CORALOGIX_PRIVATE_KEY}
+    metadata:
+      enabled: true
+      clusterName: "{{.Values.global.clusterName}}"
+      integrationName: coralogix-integration-helm
+  extraEnvs:
+    - name: CORALOGIX_PRIVATE_KEY
+      valueFrom:
+        secretKeyRef:
+          name: coralogix-keys
+          key: PRIVATE_KEY
+  config:
+    service:
+      telemetry:
+        resource:
+          service.name: opentelemetry-db-monitoring
+          cx.agent.type: db-monitoring
+        logs:
+          level: "{{.Values.global.logLevel}}"
+      pipelines:
+        logs:
+          exporters: []
+        metrics:
+          exporters: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 1
+      memory: 2G
 
 opentelemetry-cluster-collector:
   enabled: true
@@ -642,7 +731,7 @@ opentelemetry-cluster-collector:
   tolerations: []
 
   startupProbe:
-    failureThreshold: 4
+    failureThreshold: 12
     initialDelaySeconds: 30
     periodSeconds: 15
     httpGet:
@@ -673,6 +762,10 @@ opentelemetry-cluster-collector:
 
 opentelemetry-agent-windows:
   enabled: false
+  presets:
+    # Backfill missing DB attributes on application traces received by the Windows agent.
+    dbSemConv:
+      enabled: true
 opentelemetry-gateway:
   enabled: false
   mode: deployment
@@ -1020,8 +1113,29 @@ opentelemetry-ebpf-profiler:
 
 opentelemetry-ebpf-instrumentation:
   enabled: false
+  # OBI preallocates its BPF maps at startup: a measured 338Mi across 204 maps,
+  # charged to the container cgroup on every node whether idle or not. The
+  # request must sit above that floor. Beyond it, memory scales with the number
+  # of processes and TCP connections tracked on the node, not with cluster size.
+  # Measured across Coralogix clusters: p50 566Mi, p90 934Mi, p95 of per-node
+  # peak 1.4Gi.
+  # No CPU limit: OBI is event driven off a BPF ring buffer, so throttling
+  # stalls the drain and silently drops events.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
   k8sCache:
     replicas: 2
+    # Small and stable: 12-22Mi typical, 40Mi peak, under 0.02 cores. No memory
+    # limit, as the footprint grows with the number of Kubernetes objects and
+    # has only been measured on small clusters.
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
 #  priorityClass:
 #    create: false
 #    name: ""
@@ -1054,6 +1168,10 @@ opentelemetry-agent-eks-fargate:
   distribution: "eks/fargate"
 
   presets:
+    # Backfill missing DB attributes on application traces received by the Fargate agent.
+    dbSemConv:
+      enabled: true
+
     # Configures metadata collection for EKS Fargate
     metadata:
       enabled: true

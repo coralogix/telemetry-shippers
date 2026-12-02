@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.20.0 - 2026-11-16
+
+- [fix] Bump Supervisor to 0.165.1 to apply package and configuration updates together and preserve the previous configuration if an upgrade fails.
+
+## v0.19.0 - 2026-11-11
+
+- [chore] Bump supervised eBPF profiler image to version 0.19.0.
+
+## v0.18.0 - 2026-10-27
+
+- [chore] Bump Collector and Supervisor to version 0.164.0.
+
+## v0.17.0 - 2026-10-22
+
+- [chore] Bump supervised eBPF profiler image to version 0.17.0.
+
+## v0.16.0 - 2026-10-13
+
+- [chore] Bump supervised eBPF profiler image to version 0.16.0.
+
+## v0.15.0 - 2026-09-23
+
+- [chore] Bump Collector to version 0.161.0.
+- [chore] Bump Supervisor to version 0.161.0.
+
+## v0.14.0 - 2026-09-04
+
+- [chore] Bump Collector to version 0.160.0.
+- [chore] Bump Supervisor to version 0.160.0.
+
+## v0.13.0 - 2026-08-26
+
+- [chore] Bump Collector to version 0.159.0.
+- [chore] Bump Supervisor to version 0.159.0.
+
 ## v0.12.0 - 2026-07-29
 
 - [chore] Bump Collector to version 0.156.0.

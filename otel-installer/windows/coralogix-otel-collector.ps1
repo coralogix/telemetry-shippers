@@ -17,6 +17,9 @@
     
 .PARAMETER Supervisor
     Install with OpAMP Supervisor mode (config is managed by the OpAMP server)
+
+.PARAMETER DisablePackageUpgrades
+    Disable Collector package upgrades in the generated Supervisor config.
     
 .PARAMETER SupervisorVersion
     Supervisor version (supervisor mode only, default: same as Version)
@@ -39,6 +42,10 @@
     When provided, this file is used instead of the auto-generated supervisor config.
     The config can reference environment variables like ${env:CORALOGIX_PRIVATE_KEY}.
     (supervisor mode only)
+
+.PARAMETER SupervisorOpampAttribute
+    Repeatable Supervisor non-identifying agent attribute in KEY=VALUE form.
+    Cannot override service.name or cx.agent.type.
 
 .PARAMETER MemoryLimit
     Total memory in MiB to allocate to the collector (default: 512)
@@ -137,6 +144,9 @@ param(
     [Parameter(ValueFromPipelineByPropertyName)]
     [Alias("s")]
     [switch]$Supervisor = $false,
+
+    [Parameter(ValueFromPipelineByPropertyName)]
+    [switch]$DisablePackageUpgrades,
     
     [Parameter(ValueFromPipelineByPropertyName)]
     [string]$SupervisorVersion = "",
@@ -152,6 +162,9 @@ param(
     
     [Parameter(ValueFromPipelineByPropertyName)]
     [string]$SupervisorOpampConfig = "",
+
+    [Parameter(ValueFromPipelineByPropertyName)]
+    [string[]]$SupervisorOpampAttribute = @(),
     
     [Parameter(ValueFromPipelineByPropertyName)]
     [int]$MemoryLimit = 512,
@@ -209,6 +222,7 @@ $OTEL_COLLECTOR_CHECKSUMS_FILE = "opentelemetry-collector-releases_otelcol-contr
 $OTEL_SUPERVISOR_CHECKSUMS_FILE = "checksums.txt"
 $OTEL_SUPERVISOR_MSI_CHECKSUMS_FILE = "checksums.txt"
 $OTEL_SUPERVISOR_CORALOGIX_MIN_VERSION = "0.146.0"
+$OTEL_SUPERVISOR_PACKAGE_UPGRADES_MIN_VERSION = "0.162.0"
 
 # Global variables
 $script:UserSetMemoryLimit = $false
@@ -231,6 +245,31 @@ function Write-Error {
     exit 1
 }
 
+function Initialize-SupervisorOpampAttributes {
+    $seen = @{}
+    $lines = @()
+    foreach ($attribute in $SupervisorOpampAttribute) {
+        $separator = $attribute.IndexOf('=')
+        if ($separator -le 0 -or $separator -eq ($attribute.Length - 1)) {
+            Write-Error "-SupervisorOpampAttribute must use non-empty KEY=VALUE"
+        }
+        $key = $attribute.Substring(0, $separator)
+        $value = $attribute.Substring($separator + 1)
+        if ($key.Contains("`n") -or $key.Contains("`r") -or $value.Contains("`n") -or $value.Contains("`r")) {
+            Write-Error "-SupervisorOpampAttribute keys and values cannot contain newlines"
+        }
+        if ($key -eq 'service.name' -or $key -eq 'cx.agent.type') {
+            Write-Error "-SupervisorOpampAttribute cannot override built-in attribute: $key"
+        }
+        if ($seen.ContainsKey($key)) {
+            Write-Error "-SupervisorOpampAttribute duplicate key: $key"
+        }
+        $seen[$key] = $true
+        $lines += "      $($key | ConvertTo-Json -Compress): $($value | ConvertTo-Json -Compress)"
+    }
+    $script:SupervisorOpampAttributeYaml = $lines -join "`n"
+}
+
 function Show-Usage {
     $usage = @"
 Coralogix OpenTelemetry Collector Installer for Windows
@@ -245,6 +284,7 @@ Options:
                                     (not available with -Supervisor)
     -Supervisor                     Install with OpAMP Supervisor mode
                                     (config is managed by the OpAMP server)
+    -DisablePackageUpgrades         Disable Collector package upgrades in Supervisor mode
     -SupervisorVersion <ver>        Supervisor version (supervisor mode only)
                                     (default: same as -Version)
     -CollectorVersion <ver>         Collector version (supervisor mode only)
@@ -257,6 +297,8 @@ Options:
     -SupervisorOpampConfig <path>   Path to custom OpAMP supervisor config file
                                     Uses this instead of auto-generated config
                                     (supervisor mode only)
+    -SupervisorOpampAttribute <key=value>
+                                    Add a repeatable Supervisor non-identifying agent attribute
     -MemoryLimit <MiB>              Total memory in MiB to allocate to the collector
                                     Sets OTEL_MEMORY_LIMIT_MIB environment variable
                                     Config must reference: `${env:OTEL_MEMORY_LIMIT_MIB}
@@ -606,6 +648,15 @@ function Test-Installed {
 }
 
 function Get-EmptyCollectorConfig {
+    param([switch]$ReportsRawConfig)
+
+    $rawConfigExtension = if ($ReportsRawConfig) {
+        "  opamp:`n    reports_raw_config: true`n"
+    }
+    else {
+        ""
+    }
+
     return @"
 receivers:
   nop:
@@ -616,6 +667,7 @@ exporters:
 extensions:
   health_check:
     endpoint: 127.0.0.1:13133
+$rawConfigExtension
 
 service:
   extensions:
@@ -1077,7 +1129,9 @@ function Install-Supervisor {
             Stop-Service -Name $SUPERVISOR_SERVICE_NAME -Force -ErrorAction SilentlyContinue
         }
         
-        Configure-Supervisor
+        $acceptsPackages = -not $DisablePackageUpgrades -and -not $MsiPath -and
+            ([version](Normalize-Version -Version $SupervisorVer) -ge [version]$OTEL_SUPERVISOR_PACKAGE_UPGRADES_MIN_VERSION)
+        Configure-Supervisor -AcceptsPackages:$acceptsPackages
         
         Set-Location $originalLocation
     }
@@ -1093,6 +1147,8 @@ function Install-Supervisor {
 }
 
 function Configure-Supervisor {
+    param([switch]$AcceptsPackages)
+
     Write-Log "Configuring OpAMP Supervisor..."
     
     # Use the found binary path or fall back to default
@@ -1126,6 +1182,7 @@ function Configure-Supervisor {
         "[]" 
     }
     
+    $packageCapability = if ($AcceptsPackages) { "`n  accepts_packages: true" }
     $supervisorOpampDefaultConfig = @"
 server:
   endpoint: "${endpointUrl}"
@@ -1141,15 +1198,17 @@ capabilities:
   reports_own_traces: true
   reports_health: true
   accepts_remote_config: true
-  reports_remote_config: true
+  accepts_restart_command: true${packageCapability}
 
 agent:
   executable: $($BINARY_PATH -replace '\\', '/')
   passthrough_logs: true
+  config_apply_timeout: 30s
   description:
     non_identifying_attributes:
       service.name: "opentelemetry-collector"
       cx.agent.type: "standalone"
+$($script:SupervisorOpampAttributeYaml)
   config_files:
     - $($SUPERVISOR_COLLECTOR_CONFIG_FILE -replace '\\', '/')
   args: $argsYaml
@@ -1173,6 +1232,7 @@ telemetry:
         Write-Log "Using custom OpAMP supervisor config from: $SupervisorOpampConfig"
         Copy-Item -Path $SupervisorOpampConfig -Destination $SUPERVISOR_CONFIG_FILE -Force
     }
+
     else {
         $supervisorOpampDefaultConfig | Out-File -FilePath $SUPERVISOR_CONFIG_FILE -Encoding utf8 -Force
     }
@@ -1184,9 +1244,10 @@ telemetry:
         Write-Log "Base config will be merged with remote configuration from Fleet Manager"
     }
     else {
-        Get-EmptyCollectorConfig | Out-File -FilePath $SUPERVISOR_COLLECTOR_CONFIG_FILE -Encoding utf8 -Force
+        $reportsRawConfig = [version](Normalize-Version -Version $CollectorVer) -ge [version]"0.161.0"
+        Get-EmptyCollectorConfig -ReportsRawConfig:$reportsRawConfig | Out-File -FilePath $SUPERVISOR_COLLECTOR_CONFIG_FILE -Encoding utf8 -Force
     }
-    
+
     $serviceDisplayName = "OpenTelemetry OpAMP Supervisor"
     $serviceDescription = "OpenTelemetry Collector OpAMP Supervisor - Manages collector configuration remotely"
     
@@ -1911,6 +1972,16 @@ function Main {
         # Resolve to absolute path before any Set-Location calls
         $SupervisorOpampConfig = (Resolve-Path $SupervisorOpampConfig).Path
     }
+
+    if ($SupervisorOpampAttribute.Count -gt 0) {
+        if (-not $Supervisor) {
+            Write-Error "-SupervisorOpampAttribute can only be used with -Supervisor"
+        }
+        if ($SupervisorOpampConfig) {
+            Write-Error "-SupervisorOpampAttribute cannot be used with -SupervisorOpampConfig"
+        }
+        Initialize-SupervisorOpampAttributes
+    }
     
     if ($Supervisor) {
         if (-not $env:CORALOGIX_DOMAIN) {
@@ -1920,6 +1991,9 @@ function Main {
     else {
         if ($SupervisorVersion) {
             Write-Error "-SupervisorVersion can only be used with -Supervisor"
+        }
+        if ($DisablePackageUpgrades) {
+            Write-Error "-DisablePackageUpgrades can only be used with -Supervisor"
         }
         if ($CollectorVersion) {
             Write-Error "-CollectorVersion can only be used with -Supervisor"

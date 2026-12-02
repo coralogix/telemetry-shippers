@@ -36,6 +36,7 @@ var expectedResourceScopeNames = map[string]bool{
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor":                                    false,
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/groupbytraceprocessor":                              false,
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor":                         false,
+	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor":                         false,
 	"spanmetricsconnector": false,
 
 	"go.opentelemetry.io/collector/exporter/exporterhelper":          false,
@@ -258,6 +259,8 @@ var expectedResourceAttributesSpanmetricsconnector = map[string]string{
 	"k8s.deployment.name":         "",
 	"k8s.job.name":                "",
 	"k8s.statefulset.name":        "",
+	"service.namespace":           "",
+	"cx.cluster.name":             "otel-integration-agent-e2e",
 }
 var expectedResourceAttributesLoadscraper = map[string]string{
 	"k8s.cluster.name":            "otel-integration-agent-e2e",
@@ -440,6 +443,9 @@ var expectedMetrics map[string]bool = map[string]bool{
 	"otelcol_process_runtime_total_alloc_bytes":                 false,
 	"otelcol_process_runtime_total_sys_memory_bytes":            false,
 	"otelcol_process_uptime_seconds":                            false,
+	"otelcol.resourcedetection.attributes.detected":             false,
+	"otelcol.resourcedetection.detector.duration_seconds":       false,
+	"otelcol.resourcedetection.detector.results":                false,
 	"otelcol_processor_accepted_metric_points":                  false,
 	"otelcol_processor_accepted_log_records":                    false,
 	"otelcol_processor_accepted_spans":                          false,
@@ -483,6 +489,7 @@ var expectedMetrics map[string]bool = map[string]bool{
 	"system.cpu.load_average.15m":                               false,
 	"system.cpu.load_average.1m":                                false,
 	"system.cpu.load_average.5m":                                false,
+	"system.cpu.logical.count":                                  false,
 	"system.cpu.time":                                           false,
 	"system.cpu.utilization":                                    false,
 	"system.disk.io_time":                                       false,
@@ -503,10 +510,10 @@ var expectedMetrics map[string]bool = map[string]bool{
 	"promhttp_metric_handler_errors":                            false,
 	"otelcol_fileconsumer_open_files_ratio":                     false,
 	"otelcol_fileconsumer_reading_files_ratio":                  false,
-	"otelcol_otelsvc_k8s_pod_added_ratio":                       false,
-	"otelcol_otelsvc_k8s_pod_table_size_ratio":                  false,
-	"otelcol_otelsvc_k8s_pod_updated_ratio":                     false,
-	"otelcol_otelsvc_k8s_pod_deleted_ratio":                     false,
+	"otelcol.k8s.watcher.pod.added":                             false,
+	"otelcol.k8s.watcher.pod_cache.size_ratio":                  false,
+	"otelcol.k8s.watcher.pod.updated":                           false,
+	"otelcol.k8s.watcher.pod.deleted":                           false,
 	"calls":                                                     false,
 	"duration":                                                  false,
 }
@@ -521,6 +528,25 @@ var optionalExpectedMetrics = map[string]bool{
 	"otelcol_exporter_in_flight_requests": false,
 	// Added in newer collector versions (0.145.0+): internal k8s pod association metric.
 	"otelcol.k8s.pod.association": false,
+	// Enabled by default in Collector 0.160.0 when the new k8sattributes telemetry format became beta.
+	"otelcol.k8s.watcher.cronjob.added":       false,
+	"otelcol.k8s.watcher.cronjob.deleted":     false,
+	"otelcol.k8s.watcher.cronjob.updated":     false,
+	"otelcol.k8s.watcher.job.added":           false,
+	"otelcol.k8s.watcher.job.deleted":         false,
+	"otelcol.k8s.watcher.job.updated":         false,
+	"otelcol.k8s.watcher.namespace.added":     false,
+	"otelcol.k8s.watcher.namespace.deleted":   false,
+	"otelcol.k8s.watcher.namespace.updated":   false,
+	"otelcol.k8s.watcher.node.added":          false,
+	"otelcol.k8s.watcher.node.deleted":        false,
+	"otelcol.k8s.watcher.node.updated":        false,
+	"otelcol.k8s.watcher.replicaset.added":    false,
+	"otelcol.k8s.watcher.replicaset.deleted":  false,
+	"otelcol.k8s.watcher.replicaset.updated":  false,
+	"otelcol.k8s.watcher.statefulset.added":   false,
+	"otelcol.k8s.watcher.statefulset.deleted": false,
+	"otelcol.k8s.watcher.statefulset.updated": false,
 	// The old-format k8s IP lookup miss counter is only emitted if pod association misses.
 	"otelcol_otelsvc_k8s_ip_lookup_miss_ratio": false,
 	// Host filesystem metrics are valid but may not be emitted in containerized CI environments.
@@ -535,6 +561,7 @@ var expectedTracesSchemaURL = map[string]bool{
 	"https://opentelemetry.io/schemas/1.38.0": false,
 	"https://opentelemetry.io/schemas/1.39.0": false,
 	"https://opentelemetry.io/schemas/1.40.0": false,
+	"https://opentelemetry.io/schemas/1.43.0": false,
 }
 
 var expectedLogsSchemaURL = map[string]bool{
@@ -543,6 +570,7 @@ var expectedLogsSchemaURL = map[string]bool{
 	"https://opentelemetry.io/schemas/1.38.0": false,
 	"https://opentelemetry.io/schemas/1.39.0": false,
 	"https://opentelemetry.io/schemas/1.40.0": false,
+	"https://opentelemetry.io/schemas/1.43.0": false,
 }
 
 var expectedHostEntityAttributes = map[string]expectedValue{

@@ -2,9 +2,228 @@
 
 ## otel-macos-standalone
 
-### v0.0.55 / 2026-08-12
+### v0.0.79 / 2026-12-02
 
-- [Chore] Version bump to keep standalone chart versions aligned (OBI support added to `otel-linux-standalone` v0.0.55).
+- [Chore] Version bump to keep standalone chart versions aligned (OBI support added to `otel-linux-standalone` v0.0.79).
+
+### v0.0.78 / 2026-11-26
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.10
+
+#### Changes from opentelemetry-collector 0.143.10:
+- [Feat] Add MySQL targets to the DB monitoring preset for engine metrics, table health, and catalog snapshots.
+- [Feat] Add MySQL top queries, samples, optional estimated-plan events, and self-hosted server logs.
+- [Fix] Preserve the MySQL hash that links query events to separate execution plans.
+- [Feat] Support AWS IAM for native MySQL receivers and separate password credentials for MySQL SQL receivers.
+
+### v0.0.77 / 2026-11-25
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.9
+- [Fix] Install Collector v0.165.0 to support the generated config.
+
+#### Changes from opentelemetry-collector 0.143.9:
+- [Feat] Add per-receiver monitoring interval configuration to the DB monitoring preset.
+- [Feat] Configure password or AWS IAM authentication once per PostgreSQL target.
+- [Feat] Add configurable query user exclusions.
+- [Feat] Send query samples, top queries, and plans to the `postgresql-slow-queries` subsystem.
+- [Feat] Add opt-in CloudWatch collection of PostgreSQL `auto_explain` plans per RDS or Aurora target.
+- [Change] Collect up to 200 PostgreSQL top queries every 60 seconds by default.
+- [Feat] Add PostgreSQL activity snapshots every 10 seconds by default.
+- [Fix] Report the configured collection interval on PostgreSQL catalog events.
+- [Fix] Exclude the `rdsadmin` database on RDS and Aurora targets.
+
+#### Changes from opentelemetry-collector 0.143.8:
+- [Feat] Add `presets.k8sControlPlaneMetrics` (CX-41498), a sibling of `kubernetesApiServerMetrics`, that scrapes the self-managed Kubernetes control plane from a `hostNetwork` daemonset: kube-controller-manager, kube-scheduler, kube-proxy, DNS (CoreDNS, plus the NodeLocal DNSCache addon with `dns.nodeLocal.enabled`) and, opt-in, etcd (plain http on `127.0.0.1:2381`, or mTLS on `:2379` with a client certificate from an existing Secret via `etcd.secret`; the chart never creates Secrets). The receivers are static, literal template blocks under a dedicated `k8s_observer/control_plane` and `receiver_creator/control_plane` scoped to the agent's node. The values surface is `enabled`, `scrapeInterval`, per-component `enabled` and the etcd `port`/`skipVerify`/`secret` keys; targets, ports and label rules are overridden by deep-merging the receivers through `config`. The preset fails at render time (also when `configMap.create` is false) unless `mode: daemonset`, at least one component is enabled and, for loopback targets, `hostNetwork: true`; `dns.nodeLocal.enabled` without `dns.enabled` and incomplete etcd `secret` settings are rejected too. The ClusterRole grants the `/metrics` nonResourceURL only when `controllerManager` or `scheduler` is enabled, the only components that authorize through delegated SubjectAccessReview. No metric filtering: every metric a component exposes is shipped. `NOTES.txt` warns that controller-manager, scheduler and etcd stay silent on EKS, GKE and AKS, that dns needs `dns.enabled: false` on GKE, that GKE Autopilot cannot run the preset, and that the preset stays silent on standalone, macos, ecs, eks/fargate and `isWindows`. On OpenShift the preset finds nothing; API server coverage is `kubernetesApiServerMetrics`. The etcd mTLS docs warn that the kubeadm `healthcheck-client` certificate is cluster-admin equivalent. Adds a `daemonset-control-plane-metrics` example and a `ci/preset-k8scontrolplanemetrics-values.yaml` test values file.
+- [Fix] The `ClusterRoleBinding` is now also rendered when only `presets.prometheusAnnotationDiscovery` or `presets.pprofReceiver.pull` is enabled, matching the `ClusterRole`.
+- [Fix] The daemonset template no longer renders whitespace-only lines for empty pod annotations, pod labels and the pod spec header (rendered example manifests only).
+
+#### Changes from opentelemetry-collector 0.143.7:
+- [Feat] Add `rewriteDeprecatedComponentNames` (default `true`), which automatically rewrites deprecated component names in the generated config: `k8sattributes` -> `k8s_attributes` processors, `filelog` -> `file_log` and `hostmetrics` -> `host_metrics` receivers, `otlp` -> `otlp_grpc` and `otlphttp` -> `otlp_http` exporters, and `k8snode` -> `k8s_api` resourcedetection detectors (including the `k8snode:` config block and pipeline references across all signal pipelines). Deprecation warnings in the helm notes flag every deprecated name found in your `values.yaml` so it can be updated before the auto-rewrite is removed in a future release (chart-managed preset output is rewritten silently; nothing to update there). Each new name has its own minimum Collector version (`otlp_grpc`/`otlp_http` v0.144.0, `k8s_attributes` v0.146.0, `file_log` v0.149.0, `host_metrics` v0.151.0, `k8s_api` v0.154.0); set the value to `false` when using Collector images older than v0.154.0. Config you set under a new name now takes precedence over content merged from a deprecated name (including preset output), and null bodies on deprecated keys no longer fail the render.
+
+#### Changes from opentelemetry-collector 0.143.7:
+- [Feat] Add `rewriteDeprecatedComponentNames` (default `true`), which automatically rewrites deprecated component names in the generated config: `k8sattributes` -> `k8s_attributes` processors, `filelog` -> `file_log` and `hostmetrics` -> `host_metrics` receivers, `otlp` -> `otlp_grpc` and `otlphttp` -> `otlp_http` exporters, and `k8snode` -> `k8s_api` resourcedetection detectors (including the `k8snode:` config block and pipeline references across all signal pipelines). Deprecation warnings in the helm notes flag every deprecated name found in your `values.yaml` so it can be updated before the auto-rewrite is removed in a future release (chart-managed preset output is rewritten silently; nothing to update there). Each new name has its own minimum Collector version (`otlp_grpc`/`otlp_http` v0.144.0, `k8s_attributes` v0.146.0, `file_log` v0.149.0, `host_metrics` v0.151.0, `k8s_api` v0.154.0); set the value to `false` when using Collector images older than v0.154.0. Config you set under a new name now takes precedence over content merged from a deprecated name (including preset output), and null bodies on deprecated keys no longer fail the render.
+
+### v0.0.76 / 2026-11-24
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.6
+
+#### Changes from opentelemetry-collector 0.143.6:
+- [Feat] Add PostgreSQL multixact age to database health metrics and server start time to catalog events. Include table options in schema snapshots and report zero variants for empty databases.
+
+### v0.0.75 / 2026-11-23
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.5
+
+#### Changes from opentelemetry-collector 0.143.5:
+- [Feat] Add the opt-in `dbMonitoring` preset for named PostgreSQL targets. Collect performance, health, and table metrics, with optional query samples, top queries, and catalog events. Support password environment variables, TLS, and database resource attributes. Collect schemas through direct database connections without `dblink`. Support dedicated DB collectors with OTLP disabled and include a single-replica example with `Recreate` updates.
+
+### v0.0.74 / 2026-11-18
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.4
+
+#### Changes from opentelemetry-collector 0.143.4:
+- [Fix] Collect active and rotated Kubernetes container logs on Linux and Windows, preserving file-path metadata for timestamped rotations. Exclude compressed and temporary files and respect `presets.logsCollection.includeCollectorLogs` for active and rotated collector logs.
+
+#### Changes from opentelemetry-collector 0.143.3:
+- [Fix] Grant the target allocator ClusterRole `watch` on secrets when `targetAllocator.prometheusCR.enabled` is true, so it can watch secrets referenced by ServiceMonitor, PodMonitor and Probe auth settings without RBAC errors.
+
+### v0.0.73 / 2026-11-18
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.2
+
+#### Changes from opentelemetry-collector 0.143.2:
+- [Feat] Add `presets.fleetManagement.supervisor.collectorUpgrades`, enabled by default, to enable the `AcceptsPackages` and `ReportsPackageStatuses` OpAMP capabilities in the Supervisor.
+
+### v0.0.72 / 2026-11-16
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.1
+
+#### Changes from opentelemetry-collector 0.143.1:
+- [Fix] Bump the supervised image to 0.20.0 with Supervisor 0.165.1 to apply package and configuration updates together.
+
+### v0.0.71 / 2026-11-11
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.0
+
+#### Changes from opentelemetry-collector 0.143.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.165.0.
+
+### v0.0.70 / 2026-11-06
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.142.3
+
+#### Changes from opentelemetry-collector 0.142.3:
+- [Feat] Add `cx.provider.name` to the non-identifying attributes reported by the Collector and Supervisor when the provider is configured or inferred from the distribution.
+
+### v0.0.69 / 2026-11-03
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.142.2
+
+#### Changes from opentelemetry-collector 0.142.2:
+- [Feat] Add opt-in `presets.spanMetrics.messagingDimensions.enabled` (disabled by default) to add `messaging.system`, `messaging.destination.name`, `messaging.operation.type` and `messaging.consumer.group.name` as dimensions on `calls_total` and `duration_ms_*`. `presets.spanMetricsMulti.messagingDimensions.enabled` overrides it for the multi preset and falls back to the `spanMetrics` setting when unset.
+- [Feat] Keep `service.namespace` and `deployment.environment.type` (alongside `service.name`, `k8s.cluster.name`, `host.name`, `deployment.environment.name`) on the resource for compact and DB compact span metrics. On spans feeding span metrics, `service.namespace` falls back to `k8s.namespace.name` when unset.
+- [Feat] Set a unified `cx.cluster.name` resource attribute on spans feeding span metrics (`spanMetrics` and `spanMetricsMulti`), taken from the first available of `k8s.cluster.name`, `aws.ecs.cluster.name`, `aws.ecs.cluster.arn`, then `presets.metadata.clusterName` / `global.clusterName`. Existing `cx.cluster.name` values are kept. It is kept on compact and DB compact span metrics alongside `k8s.cluster.name`.
+- [Feat] Add `global.deploymentEnvironmentType` / `presets.resourceDetection.deploymentEnvironmentType` to set the `deployment.environment.type` resource attribute through `OTEL_RESOURCE_ATTRIBUTES`.
+- [Feat] Add opt-in `presets.spanMetrics.tenant` (`enabled`, `sourceAttributes`). When enabled, `cx.tenant.name` is copied on spans from the first non-empty source attribute (span before resource) and added as a dimension to span, DB, compact and DB compact span metrics. Disabled by default.
+
+### v0.0.68 / 2026-11-02
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.142.1
+
+#### Changes from opentelemetry-collector 0.142.1:
+- [Feat] `presets.semconv` now backfills `rpc.grpc.status_code` (int) from the string gRPC status in `rpc.response.status_code` or `rpc.status_code` for gRPC spans, so APM error tracking works with newer RPC semantic conventions.
+
+### v0.0.67 / 2026-10-27
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.142.0
+
+#### Changes from opentelemetry-collector 0.142.0:
+
+- [Feat] Bump the OpenTelemetry Collector image to v0.164.0.
+
+### v0.0.66 / 2026-10-22
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.141.0
+
+#### Changes from opentelemetry-collector 0.141.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.163.2.
+
+### v0.0.65 / 2026-10-16
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.140.0
+
+#### Changes from opentelemetry-collector 0.140.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.162.0.
+
+### v0.0.64 / 2026-10-12
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.139.7
+
+#### Changes from opentelemetry-collector 0.139.7:
+- [Feat] Add optional `presets.spanMetrics.dbMetrics.histogramBuckets` (and `presets.spanMetricsMulti.dbMetrics.histogramBuckets`) to set separate histogram buckets for DB span metrics (`spanmetrics/db` and `spanmetrics/db_compact`). When empty (default), DB span metrics keep using the shared span metrics buckets, so existing behavior is unchanged.
+
+### v0.0.63 / 2026-10-07
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.139.6
+
+#### Changes from opentelemetry-collector 0.139.6:
+- [Feat] Add the `kubeletPrometheusMetrics` preset to scrape the kubelet `/metrics` endpoint on the local node. By default a curated allowlist of kubelet health metrics is kept; set `scrapeAll: true` to keep all kubelet metrics. Kubelet labels are mapped to OpenTelemetry semantic conventions (`namespace` → `k8s.namespace.name`, `pod` → `k8s.pod.name`, `uid` → `k8s.pod.uid`, `container` → `k8s.container.name`, `persistentvolumeclaim` → `k8s.persistentvolumeclaim.name`, `node` → `k8s.node.name`) ; set `semconv: false` to keep raw Prometheus labels. `k8s.node.name` is always set on the resource. The preset is disabled by default.
+
+### v0.0.62 / 2026-10-06
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.139.5
+
+#### Changes from opentelemetry-collector 0.139.5:
+- [Feat] Add the standalone `dbSemConv` preset with independent `dbNamespace`, `dbCollection`, and `dbOperation` switches. Backfill missing database attributes on source spans before export and DB metric generation, preserving existing values and database-specific handling for Redis indexes, SQL Server instances, Elasticsearch clusters, DynamoDB single-table lists, and Cosmos DB containers. The preset is disabled by default; each DB transformation is enabled by default when the preset is enabled. The existing `semconv` preset remains independent.
+
+#### Changes from opentelemetry-collector 0.139.4:
+- [Feat] Add GCP/GKE support for Infra Explore by enabling the `gcp` detector in the host entity events pipeline when provider is GCP. On GKE this populates `host.type` (machine type) via the Compute API when the runtime identity has `compute.instances.get` (covered by `roles/compute.viewer`).
+
+### v0.0.61 / 2026-10-01
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.139.3
+
+#### Changes from opentelemetry-collector 0.139.3:
+- [Fix] Omit the external HTTP OpAMP server from the minimal Collector config used with Supervisor mode. Supervisor supplies the child Collector's local OpAMP server connection; keeping the external server here caused both `ws` and `http` to be configured.
+
+#### Changes from opentelemetry-collector 0.139.2:
+- [Feat] Enable raw configuration reporting by default in direct Fleet Management OpAMP extensions and in the minimal Collector config used by Supervisor mode.
+
+### v0.0.60 / 2026-09-30
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.139.1
+
+#### Changes from opentelemetry-collector 0.139.1:
+- [Fix] Parse macOS `/var/log/system.log` multiline entries with `regex_parser` in the `macosSystemLogs` preset. `syslog_parser` rejected filelog-grouped stack-trace continuations.
+
+### v0.0.59 / 2026-09-24
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.139.0
+
+#### Changes from opentelemetry-collector 0.139.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.161.0.
+- [Feat] Upgrade Supervisor-based images to v0.15.0.
+- [Fix] Keep `presets.ebpfProfiler.offCpuThreshold` accepted for compatibility with existing values files. It currently has no effect because the released profiler image does not include the required `offcpu` extension ([collector-releases#1678](https://github.com/open-telemetry/opentelemetry-collector-releases/issues/1678)). Once the extension is included in a released image, this setting will render its corresponding off-CPU configuration.
+
+#### Changes from opentelemetry-collector 0.138.3:
+- [Feat] Enable Fleet Management restart commands by default for Supervisor-managed Collectors, and add the opt-in `presets.fleetManagement.acceptsRestartCommand` setting for direct Collector connections.
+
+### v0.0.58 / 2026-09-17
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.138.2
+
+#### Changes from opentelemetry-collector 0.138.2:
+- [Feat] Add an opt-in `hardenedMode` preset. On Linux, it replaces the `hostMetrics` preset's full host root mount with specific read-only mounts for `/dev`, `/proc`, `/run/udev/data`, and `/sys`. It disables the filesystem scraper by default to avoid reporting the container filesystem as the host root. Other host filesystems can be enabled through `extraVolumes`, `extraVolumeMounts`, and explicit scraper configuration. Existing behavior remains the default.
+
+### v0.0.57 / 2026-09-08
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.138.1
+
+#### Changes from opentelemetry-collector 0.138.1:
+- [Feat] Map `initContainers` values into the generated `OpenTelemetryCollector` CR so init containers are honored when `collectorCRD.generate=true`.
+
+### v0.0.56 / 2026-09-07
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.138.0
+
+#### Changes from opentelemetry-collector 0.138.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.160.0.
+- [Feat] Upgrade Supervisor-based images to v0.14.0.
+- [Fix] Remove the unsupported `k8sattributes.extract.deployment_name_from_replicaset` option to prevent Collector startup failures.
+
+### v0.0.55 / 2026-08-27
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.137.0
+
+#### Changes from opentelemetry-collector 0.137.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.159.0.
+- [Fix] Preserve the pre-v0.157.0 per-logical-CPU host metrics behavior by including the `cpu` attribute by default. Set `presets.hostMetrics.cpuAttributes: [state]` to use the new aggregated behavior without the `cpu` attribute.
+
+#### Changes from opentelemetry-collector 0.136.7:
+- [Fix] `presets.clusterMetrics.customMetrics`: stop enabling the `k8s.container.status.reason` metric on the `k8s_cluster` receiver.
+
+#### Changes from opentelemetry-collector 0.136.6:
+- [Feat] `presets.clusterMetrics.customMetrics`: enable the `k8s.container.status.reason` metric on the `k8s_cluster` receiver. Container state is reported on two independent axes — `waiting` (`CrashLoopBackOff`, `CreateContainerConfigError`, `ImagePullBackOff`) and `terminated` (`Error`, `OOMKilled`, `Completed`) — and only the terminated axis was previously collected, via the `k8s.container.status.last_terminated_reason` resource attribute. Nothing in the emitted data could therefore contradict `k8s.pod.phase`, which reports `Running` for a crash-looping pod by construction: the `Failed` phase requires that no container will be restarted, and `restartPolicy: Always` is mandatory for Deployment/StatefulSet/DaemonSet pods. The existing `k8s.pod.status_reason` metric does not close the gap either — it covers only pod-level terminal reasons (`Evicted`, `NodeAffinity`, `NodeLost`, `Shutdown`, `UnexpectedAdmissionError`). Consumers can now read the live container-level reason directly. Note that the metric is one-hot encoded: every container emits a series for each possible reason at all times, valued `1` for the current reason and `0` for the others, so cardinality is a fixed multiple of container count.
 
 ### v0.0.54 / 2026-08-12
 
