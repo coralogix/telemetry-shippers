@@ -1,7 +1,7 @@
 apiVersion: v2
 name: windows-standalone
 description: Standalone Windows OpenTelemetry Collector configuration
-version: 0.0.80
+version: 0.0.81
 keywords:
   - OpenTelemetry Collector
   - Coralogix
