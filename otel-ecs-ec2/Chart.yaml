@@ -21,7 +21,7 @@ dependencies:
     condition: opentelemetry-ebpf-profiler.enabled
   - name: opentelemetry-ebpf-instrumentation
     alias: opentelemetry-ebpf-instrumentation
-    version: "0.1.18"
+    version: "0.1.19"
     repository: https://cgx.jfrog.io/artifactory/coralogix-charts-virtual
     condition: opentelemetry-ebpf-instrumentation.enabled
 sources:

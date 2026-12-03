@@ -103,7 +103,7 @@ application spans & metrics via eBPF (zero-code). When enabled it runs as a
 privileged sidecar in the collector task and exports to the node-local collector.
 See [`../obi/README.md`](../obi/README.md) for the full description.
 
-Render the OBI config (only needed if you change `obi.config` in `../values.yaml`):
+Render the OBI config (only needed if you change `opentelemetry-ebpf-instrumentation.config.data` in `../values.yaml`):
 
 ```bash
 cd ..

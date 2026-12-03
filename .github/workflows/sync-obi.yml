@@ -13,9 +13,9 @@ on:
 env:
   DEPENDENCY_NAME: opentelemetry-ebpf-instrumentation
   # Charts consuming the OBI chart dependency
-  CHARTS: otel-integration
+  CHARTS: otel-integration otel-ecs-ec2 otel-linux-standalone
   # Path (relative to repo root) whose Chart.yaml carries the dependency
-  CHART_PATHS: otel-integration/k8s-helm
+  CHART_PATHS: otel-integration/k8s-helm otel-ecs-ec2 otel-linux-standalone
   # Source of the chart + changelog
   SOURCE_REPO: coralogix/opentelemetry-helm-charts
   CHANGELOG_PATH: charts/opentelemetry-ebpf-instrumentation/CHANGELOG.md

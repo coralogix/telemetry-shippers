@@ -200,7 +200,7 @@ opentelemetry-ebpf-instrumentation:
         exclude_instrument:
           - exe_path: "*ebpf-instrument*"
           - exe_path: "*otelcol*"
-          - exe_path: "*obi*"
+          - exe_path: "/usr/local/bin/obi"
       # Export to the local collector (traces gRPC 4317 / metrics HTTP 4318).
       otel_traces_export:
         endpoint: "http://127.0.0.1:4317"

@@ -10,9 +10,9 @@ variable "cluster_name" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for ECS capacity (default sized for OBI's eBPF memory needs: 2 GiB task on a t3.medium)"
+  description = "EC2 instance type for ECS capacity. Default t3.micro; enabling OBI auto-upgrades to t3.medium (2 GiB task) unless overridden."
   type        = string
-  default     = "t3.medium"
+  default     = "t3.micro"
 }
 
 variable "desired_capacity" {
@@ -58,9 +58,9 @@ variable "image_version" {
 }
 
 variable "memory" {
-  description = "Memory (MiB) assigned to the OTEL agent task. 2048 recommended when OBI is enabled (256 MiB OOM-kills the OBI sidecar)."
+  description = "Memory (MiB) assigned to the OTEL agent task. Default 256; enabling OBI auto-upgrades to 2048 (OBI is OOM-killed at 256 MiB, exit 137) unless overridden."
   type        = number
-  default     = 2048
+  default     = 256
 }
 
 variable "task_execution_role_arn" {
@@ -155,9 +155,9 @@ variable "otel_insecure" {
 }
 
 variable "agent_cpu" {
-  description = "CPU units for the OTEL agent task. Decoupled from memory so the DAEMON task does not reserve the whole host; 1024 leaves room on a t3.medium for application tasks."
+  description = "CPU units for the OTEL agent task. Default 256; enabling OBI auto-upgrades to 1024 (half a t3.medium) unless overridden."
   type        = number
-  default     = 1024
+  default     = 256
 }
 
 variable "task_cpu" {
@@ -190,7 +190,7 @@ variable "obi_image" {
 }
 
 variable "obi_image_version" {
-  description = "OBI (ebpf-instrument) image tag"
+  description = "OBI (ebpf-instrument) image tag. (The linux-standalone module installs the OBI release binary instead; its `obi_version` is the release git tag.)"
   type        = string
   default     = "v0.10.0"
 }

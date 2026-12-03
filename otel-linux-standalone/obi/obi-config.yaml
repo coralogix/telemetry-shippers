@@ -9,7 +9,7 @@ discovery:
   exclude_instrument:
     - exe_path: '*ebpf-instrument*'
     - exe_path: '*otelcol*'
-    - exe_path: '*obi*'
+    - exe_path: /usr/local/bin/obi
   instrument:
     - open_ports: 1-65535
 ebpf:

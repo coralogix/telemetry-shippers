@@ -82,8 +82,10 @@ config via the `obi_config` Terraform variable.
 
 - The sidecar is `essential = false`, so if OBI crashes it does not take down the
   collector. The ECS restart policy (`restartAttemptPeriod = 60`) restarts it in
-  place; note the ECS API does not restart containers that exit before the period
-  elapses, so persistent OBI failure is caught by the task health check.
+  place, but note the ECS API does not restart containers that exit before the
+  period elapses, and no health check covers OBI (the task health check only
+  covers the collector) — a persistently-failing OBI means silent instrumentation
+  loss until the task recycles.
 - **Memory:** eBPF ring buffers need headroom — the task memory defaults to
   2048 MiB (OBI is OOM-killed at 256 MiB, exit 137).
 - Changing `enable_obi` or `obi_config` triggers an automatic ASG instance

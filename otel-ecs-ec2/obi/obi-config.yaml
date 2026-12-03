@@ -9,7 +9,6 @@ discovery:
   exclude_instrument:
     - exe_path: '*ebpf-instrument*'
     - exe_path: '*otelcol*'
-    - exe_path: '*obi*'
     - exe_path: '*cdot*'
   instrument:
     - open_ports: 1-65535

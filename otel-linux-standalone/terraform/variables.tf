@@ -121,7 +121,7 @@ variable "enable_obi" {
 }
 
 variable "obi_version" {
-  description = "OBI release version (git tag) to download the binary tarball for."
+  description = "OBI release version (git tag) to download the binary tarball for. (ECS uses `obi_image_version` for its container image tag — the modules ship OBI differently: binary here, image in ECS.)"
   type        = string
   default     = "v0.10.0"
 }
@@ -133,7 +133,7 @@ variable "obi_context_propagation" {
 }
 
 variable "obi_config_path" {
-  description = "Path to the rendered OBI configuration file (obi/obi-config.yaml). Required when enable_obi is true (enforced by a lifecycle precondition so Terraform < 1.9 works)."
+  description = "Path to the rendered OBI configuration file (obi/obi-config.yaml). Required when enable_obi is true."
   type        = string
   default     = ""
 }

@@ -2,6 +2,10 @@
 
 ## otel-windows-standalone
 
+### v0.0.81 / 2026-12-02
+
+- [Chore] Sync chart version with otel-linux-standalone for the standalone release automation. No chart content changes.
+
 ### v0.0.80 / 2026-12-02
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.143.12
@@ -9,9 +13,6 @@
 #### Changes from opentelemetry-collector 0.143.12:
 - [Feat] Add `presets.k8sControlPlaneMetrics.semconv` (default `true`), which maps raw Prometheus labels on control-plane metrics (`namespace`, `pod`, `uid`, `container`, `persistentvolumeclaim`, `node`) to OpenTelemetry semantic conventions (`k8s.namespace.name`, `k8s.pod.name`, `k8s.pod.uid`, `k8s.container.name`, `k8s.persistentvolumeclaim.name`, `k8s.node.name`) through a new `transform/control_plane_metrics` processor, matching the `kubeletPrometheusMetrics` preset. Set `semconv: false` to keep the raw Prometheus label names.
 
-### v0.0.81 / 2026-12-02
-
-- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.143.11` (shipped in 0.0.79; version bumped past the published release to carry the OBI feature).
 
 ### v0.0.79 / 2026-12-02
 

@@ -66,11 +66,12 @@ locals {
     image      = "${var.obi_image}:${var.obi_image_version}"
     essential  = false
     privileged = true
-    # Restart the sidecar if it exits after task start (ECS restart policies are
-    # opt-in; without this a crashed OBI stays down until the task recycles).
-    # ECS restart policy: only `enabled` and `restartAttemptPeriod` exist; the period is
-    # minimum 60s and containers exiting earlier are NOT restarted. Combined with the
-    # task-level health check below, a persistently-failing OBI is caught there.
+    # Restart the sidecar if it exits (ECS restart policies are opt-in; without
+    # this a crashed OBI stays down until the task recycles). Note: only `enabled`
+    # and `restartAttemptPeriod` exist; the period is minimum 60s and containers
+    # exiting earlier are NOT restarted. OBI has no health check of its own — the
+    # task health check only covers the collector — so instrumentation loss from a
+    # persistently-failing OBI is silent by design (non-essential sidecar).
     restartPolicy = {
       enabled              = true
       restartAttemptPeriod = 60
@@ -153,10 +154,20 @@ resource "aws_iam_instance_profile" "ecs_instance" {
   role = aws_iam_role.ecs_instance.name
 }
 
+# OBI sizing policy: defaults stay at the pre-OBI values (t3.micro / 256 MiB /
+# 256 CPU) so users who never enable OBI see no change. Enabling OBI upgrades
+# task memory (OBI is OOM-killed at 256 MiB), task CPU, and the instance type —
+# each still overridable explicitly via its variable.
+locals {
+  agent_task_cpu          = var.enable_obi ? max(var.agent_cpu, 1024) : var.agent_cpu
+  agent_task_memory       = var.enable_obi ? max(var.memory, 2048) : var.memory
+  effective_instance_type = var.enable_obi && var.instance_type == "t3.micro" ? "t3.medium" : var.instance_type
+}
+
 resource "aws_launch_template" "ecs" {
   name_prefix   = "${var.cluster_name}-lt-"
   image_id      = local.ecs_ami.image_id
-  instance_type = var.instance_type
+  instance_type = local.effective_instance_type
 
   iam_instance_profile {
     name = aws_iam_instance_profile.ecs_instance.name
@@ -206,9 +217,10 @@ resource "aws_autoscaling_group" "ecs" {
 
   launch_template {
     id = aws_launch_template.ecs.id
-    # Pin to the concrete latest_version (not "$Latest"): ASG instance refresh
-    # only triggers on a launch-template *version change*, and "$Latest" never
-    # changes — so enabling OBI or updating obi_config would never roll out.
+    # Pin to the concrete latest_version (not "$Latest"): new instances always
+    # get the current user-data, and an explicit version change makes
+    # launch-template-driven refreshes detectable (with "$Latest" nothing is
+    # ever seen as changed).
     version = aws_launch_template.ecs.latest_version
   }
 
@@ -217,6 +229,23 @@ resource "aws_autoscaling_group" "ecs" {
   # on an already-applied cluster only affects newly launched instances — existing
   # ones never get the file and the new task revision starts a sidecar that
   # exits (OBI exits when its config file is missing).
+  # Instance refresh is intentionally gated on enable_obi: it replaces ALL
+  # instances on any matching change, which is a behaviour change existing
+  # non-OBI users shouldn't absorb. When enabled, the launch-template version
+  # pin above makes user-data changes (e.g. a new obi_config) reach existing
+  # instances too. Note: per AWS docs, refresh `triggers` only supports "tag",
+  # so a refresh is started by Terraform's launch-template version change here
+  # (the ASG replaces instances because the pinned version argument changes);
+  # incidental drift such as a new SSM-recommended AMI ID will also produce a
+  # new launch-template version and therefore a rollout when OBI is enabled.
+  # NOTE: the refresh block below starts a rolling replacement when the ASG's
+  # tags change (the only supported trigger key) — and Terraform's launch-template
+  # version bump also replaces LT-managed properties for new instances. AMI drift
+  # from the SSM recommended parameter produces new launch-template versions but
+  # does NOT itself start a refresh (only tag changes do). This is deliberate:
+  # a silent no-refresh default avoids unexpected fleet rolls; operators who
+  # change OBI config should re-tag the ASG (or re-apply a tag change) to roll
+  # existing instances onto the new /etc/obi/obi-config.yml.
   instance_refresh {
     strategy = "Rolling"
     preferences {
@@ -270,8 +299,8 @@ resource "aws_cloudwatch_log_group" "obi" {
 
 resource "aws_ecs_task_definition" "coralogix_otel_agent" {
   family                   = "${local.agent_name}-${local.agent_service_suffix}"
-  cpu                      = var.agent_cpu
-  memory                   = var.memory
+  cpu                      = local.agent_task_cpu
+  memory                   = local.agent_task_memory
   network_mode             = "host"
   pid_mode                 = "host"
   requires_compatibilities = ["EC2"]

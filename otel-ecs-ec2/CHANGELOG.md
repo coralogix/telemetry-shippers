@@ -1,5 +1,9 @@
 # Changelog
 
+### v0.0.77 / 2026-12-02
+
+- [Feat] Add opt-in OpenTelemetry eBPF Instrumentation (OBI) support. Set the Terraform `enable_obi` variable to run OBI (`ghcr.io/open-telemetry/opentelemetry-ebpf-instrumentation/ebpf-instrument:v0.10.0`) as a privileged sidecar in the collector task; it ships application spans & metrics to the node-local collector over OTLP. The OBI config is rendered from the `opentelemetry-ebpf-instrumentation` subchart (the same chart used by the k8s-helm integration) with `make obi-config` into `obi/obi-config.yaml`. See `obi/README.md`.
+
 ### v0.0.76 / 2026-12-02
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.143.12`.
@@ -7,9 +11,6 @@
 #### Changes from opentelemetry-collector 0.143.12:
 - [Feat] Add `presets.k8sControlPlaneMetrics.semconv` (default `true`), which maps raw Prometheus labels on control-plane metrics (`namespace`, `pod`, `uid`, `container`, `persistentvolumeclaim`, `node`) to OpenTelemetry semantic conventions (`k8s.namespace.name`, `k8s.pod.name`, `k8s.pod.uid`, `k8s.container.name`, `k8s.persistentvolumeclaim.name`, `k8s.node.name`) through a new `transform/control_plane_metrics` processor, matching the `kubeletPrometheusMetrics` preset. Set `semconv: false` to keep the raw Prometheus label names.
 
-### v0.0.77 / 2026-12-02
-
-- [Feat] Add opt-in OpenTelemetry eBPF Instrumentation (OBI) support. Set the Terraform `enable_obi` variable to run OBI (`ghcr.io/open-telemetry/opentelemetry-ebpf-instrumentation/ebpf-instrument:v0.10.0`) as a privileged sidecar in the collector task; it ships application spans & metrics to the node-local collector over OTLP. The OBI config is rendered from the `opentelemetry-ebpf-instrumentation` subchart (the same chart used by the k8s-helm integration) with `make obi-config` into `obi/obi-config.yaml`. See `obi/README.md`.
 
 ### v0.0.75 / 2026-12-02
 

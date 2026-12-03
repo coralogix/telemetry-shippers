@@ -35,6 +35,10 @@ DOMAIN_SET = --set global.domain=$(CORALOGIX_DOMAIN)
 else
 DOMAIN_SET =
 endif
+
+# Enable the OBI subchart only for the obi-config render (kept separate from
+# DOMAIN_SET: OBI exports to the loopback collector, so the domain is irrelevant there).
+OBI_ENABLE_SET = --set opentelemetry-ebpf-instrumentation.enabled=true
 OBI_VERSION ?= v0.10.0
 OBI_CONTEXT_PROPAGATION ?= headers,tcp
 
@@ -93,7 +97,7 @@ obi-config:
 	@command -v $(YQ) >/dev/null 2>&1 || { echo "Error: yq not found in PATH" >&2; exit 1; }
 	@mkdir -p $(dir $(OBI_CONFIG_FILE))
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(DOMAIN_SET) --set opentelemetry-ebpf-instrumentation.enabled=true \
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(OBI_ENABLE_SET) \
 		| $(YQ) eval -N 'select(.kind == "ConfigMap" and (.data | has("ebpf-instrument-config.yml"))) | .data["ebpf-instrument-config.yml"]' - \
 		| $(YQ) eval -N 'with(.filter; select(length == 0) | del(.))' - \
 		> $(OBI_CONFIG_FILE)

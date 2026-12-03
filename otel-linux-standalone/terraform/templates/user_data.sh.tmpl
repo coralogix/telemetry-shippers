@@ -246,7 +246,8 @@ done
 # OpenTelemetry eBPF Instrumentation (OBI)
 # Installs the OBI release binary and runs it as a systemd unit (as root),
 # capturing application spans & metrics via eBPF and exporting to the local
-# collector over OTLP.
+# collector over OTLP. OBI is optional: every failure below is downgraded to
+# a warning so the rest of the bootstrap (collector, demo workloads) survives.
 # ---------------------------------------------------------------------------
 apt-get install -y tar
 
@@ -255,17 +256,30 @@ ARCH="$(dpkg --print-architecture)"
 case "$ARCH" in
   amd64) OBI_ARCH="amd64" ;;
   arm64) OBI_ARCH="arm64" ;;
-  *) echo "Unsupported architecture for OBI: $ARCH" >&2; exit 1 ;;
+  *) echo "WARNING: unsupported architecture for OBI: $ARCH - skipping OBI install" >&2; OBI_ARCH="" ;;
 esac
 
-OBI_TARBALL="obi-$${OBI_VERSION}-linux-$${OBI_ARCH}.tar.gz"
-curl -fsSL -o "/tmp/$${OBI_TARBALL}" \
-  "https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/releases/download/$${OBI_VERSION}/$${OBI_TARBALL}"
+if [ -n "$OBI_ARCH" ]; then
+  # sha256 pins for the release tarballs (upstream ships no checksum asset;
+  # these were verified at review time — bump them together with obi_version).
+  case "$OBI_ARCH" in
+    amd64) OBI_SHA256="f5433417de02743802de35fd75a42879806baf809badd81673334f70b7e3a1fc" ;;
+    arm64) OBI_SHA256="39804b87dc63f6bcdbd9c96a93045722299775c80c1b894cab79941fdd19f8a0" ;;
+  esac
+  OBI_TARBALL="obi-$${OBI_VERSION}-linux-$${OBI_ARCH}.tar.gz"
+  if curl -fsSL -o "/tmp/$${OBI_TARBALL}" \
+    "https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/releases/download/$${OBI_VERSION}/$${OBI_TARBALL}" \
+    && echo "$${OBI_SHA256}  /tmp/$${OBI_TARBALL}" | sha256sum -c --status -; then
+    mkdir -p /tmp/obi-extract
+    tar -C /tmp/obi-extract -xzf "/tmp/$${OBI_TARBALL}"
+    install -m 0755 /tmp/obi-extract/obi /usr/local/bin/obi
+    find /tmp -maxdepth 1 -name 'obi-*' -exec rm -f {} +
+  else
+    echo "WARNING: OBI download or checksum verification failed - skipping OBI install" >&2
+    find /tmp -maxdepth 1 -name 'obi-*' -exec rm -f {} +
+  fi
+fi
 
-mkdir -p /tmp/obi-extract
-tar -C /tmp/obi-extract -xzf "/tmp/$${OBI_TARBALL}"
-install -m 0755 /tmp/obi-extract/obi /usr/local/bin/obi
-rm -rf /tmp/obi-extract "/tmp/$${OBI_TARBALL}"
 
 install -d -m 0755 /etc/obi
 cat <<'EOF' >/tmp/obi-config.b64
