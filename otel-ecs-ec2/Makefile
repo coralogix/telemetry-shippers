@@ -39,7 +39,7 @@ manifest:
 	@command -v $(HELM) >/dev/null 2>&1 || { echo "Error: helm not found in PATH" >&2; exit 1; }
 	@mkdir -p $(OUTPUT_DIR)
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) > $(MANIFEST_FILE)
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(DOMAIN_SET) > $(MANIFEST_FILE)
 	@echo "Wrote $(MANIFEST_FILE)"
 
 # Render OpenTelemetry config with eBPF profiler enabled via --set
@@ -48,9 +48,9 @@ otel-config-ebpf:
 	@command -v $(YQ) >/dev/null 2>&1 || { echo "Error: yq not found in PATH" >&2; exit 1; }
 	@mkdir -p $(OUTPUT_DIR)
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(EBPF_ENABLE_SET) \
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(DOMAIN_SET) $(EBPF_ENABLE_SET) \
 		| $(YQ) eval -r 'select(.kind == "ConfigMap") | .metadata.name'
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(EBPF_ENABLE_SET) \
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(DOMAIN_SET) $(EBPF_ENABLE_SET) \
 		| $(YQ) eval -r 'select(.kind == "ConfigMap") | .data.relay' - > $(OTEL_CONFIG_EBPF_FILE)
 	@echo "Wrote $(OTEL_CONFIG_EBPF_FILE)"
 
@@ -74,5 +74,5 @@ manifest-ebpf:
 	@command -v $(HELM) >/dev/null 2>&1 || { echo "Error: helm not found in PATH" >&2; exit 1; }
 	@mkdir -p $(OUTPUT_DIR)
 	@$(HELM) dependency build $(CHART_PATH) >/dev/null
-	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(EBPF_ENABLE_SET) > $(MANIFEST_EBPF_FILE)
+	@$(HELM) template $(RELEASE) $(CHART_PATH) -f $(VALUES_FILE) $(DOMAIN_SET) $(EBPF_ENABLE_SET) > $(MANIFEST_EBPF_FILE)
 	@echo "Wrote $(MANIFEST_EBPF_FILE)"

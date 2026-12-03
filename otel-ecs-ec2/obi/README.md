@@ -81,11 +81,11 @@ config via the `obi_config` Terraform variable.
 ## Notes
 
 - The sidecar is `essential = false`, so if OBI crashes it does not take down the
-  collector. A restart policy restarts the sidecar in place (3 retries, 30s
-  period); if all retries are exhausted the task is recycled.
-- **Memory:** eBPF ring buffers need headroom — the default 256 MiB task memory
-  is NOT sufficient (OBI gets OOM-killed, exit 137). Use a ≥ 2 GiB task (for
-  example `TASK_MEMORY=2048` with a `t3.medium` or larger instance).
+  collector. The ECS restart policy (`restartAttemptPeriod = 60`) restarts it in
+  place; note the ECS API does not restart containers that exit before the period
+  elapses, so persistent OBI failure is caught by the task health check.
+- **Memory:** eBPF ring buffers need headroom — the task memory defaults to
+  2048 MiB (OBI is OOM-killed at 256 MiB, exit 137).
 - Changing `enable_obi` or `obi_config` triggers an automatic ASG instance
   refresh so the new `/etc/obi/obi-config.yml` (written by launch-template
   user-data) reaches *existing* instances, not just new ones.
