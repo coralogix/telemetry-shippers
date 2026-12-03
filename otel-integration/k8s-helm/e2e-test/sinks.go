@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/component/componenttest"
 	"go.opentelemetry.io/collector/consumer/consumertest"
 	"go.opentelemetry.io/collector/receiver/otlpreceiver"
@@ -71,7 +72,7 @@ func StartUpSinks(t *testing.T, sinks ReceiverSinks) func() {
 		fMetric := otlpreceiver.NewFactory()
 		cfg := fMetric.CreateDefaultConfig().(*otlpreceiver.Config)
 		setupReceiverPorts(cfg, sinks.Metrics.Ports)
-		metricsRcvr, err := fMetric.CreateMetrics(context.Background(), receivertest.NewNopSettings(), cfg, sinks.Metrics.Consumer)
+		metricsRcvr, err := fMetric.CreateMetrics(context.Background(), receivertest.NewNopSettings(component.MustNewType("otlp")), cfg, sinks.Metrics.Consumer)
 		require.NoError(t, err, "failed creating metrics receiver")
 		require.NoError(t, metricsRcvr.Start(context.Background(), componenttest.NewNopHost()))
 		shutDownFuncs = append(shutDownFuncs, func() {
@@ -82,7 +83,7 @@ func StartUpSinks(t *testing.T, sinks ReceiverSinks) func() {
 		fTrace := otlpreceiver.NewFactory()
 		cfg := fTrace.CreateDefaultConfig().(*otlpreceiver.Config)
 		setupReceiverPorts(cfg, sinks.Traces.Ports)
-		tracesRcvr, err := fTrace.CreateTraces(context.Background(), receivertest.NewNopSettings(), cfg, sinks.Traces.Consumer)
+		tracesRcvr, err := fTrace.CreateTraces(context.Background(), receivertest.NewNopSettings(component.MustNewType("otlp")), cfg, sinks.Traces.Consumer)
 		require.NoError(t, err, "failed creating traces receiver")
 		require.NoError(t, tracesRcvr.Start(context.Background(), componenttest.NewNopHost()))
 		shutDownFuncs = append(shutDownFuncs, func() {
@@ -93,7 +94,7 @@ func StartUpSinks(t *testing.T, sinks ReceiverSinks) func() {
 		fLog := otlpreceiver.NewFactory()
 		cfg := fLog.CreateDefaultConfig().(*otlpreceiver.Config)
 		setupReceiverPorts(cfg, sinks.Logs.Ports)
-		logsRcvr, err := fLog.CreateLogs(context.Background(), receivertest.NewNopSettings(), cfg, sinks.Logs.Consumer)
+		logsRcvr, err := fLog.CreateLogs(context.Background(), receivertest.NewNopSettings(component.MustNewType("otlp")), cfg, sinks.Logs.Consumer)
 		require.NoError(t, err, "failed creating logs receiver")
 		require.NoError(t, logsRcvr.Start(context.Background(), componenttest.NewNopHost()))
 		shutDownFuncs = append(shutDownFuncs, func() {
@@ -109,12 +110,17 @@ func StartUpSinks(t *testing.T, sinks ReceiverSinks) func() {
 }
 
 func setupReceiverPorts(cfg *otlpreceiver.Config, ports *ReceiverPorts) {
+	grpcEndpoint := "0.0.0.0:4317"
+	httpEndpoint := "0.0.0.0:4318"
 	if ports != nil {
-		cfg.GRPC.NetAddr.Endpoint = "0.0.0.0:" + strconv.Itoa(ports.Grpc)
-		cfg.HTTP.ServerConfig.Endpoint = "0.0.0.0:" + strconv.Itoa(ports.Http)
-	} else {
-		cfg.GRPC.NetAddr.Endpoint = "0.0.0.0:4317"
-		cfg.HTTP.ServerConfig.Endpoint = "0.0.0.0:4318"
+		grpcEndpoint = "0.0.0.0:" + strconv.Itoa(ports.Grpc)
+		httpEndpoint = "0.0.0.0:" + strconv.Itoa(ports.Http)
+	}
+	if grpcCfg := cfg.Protocols.GRPC.Get(); grpcCfg != nil {
+		grpcCfg.NetAddr.Endpoint = grpcEndpoint
+	}
+	if httpCfg := cfg.Protocols.HTTP.Get(); httpCfg != nil {
+		httpCfg.ServerConfig.NetAddr.Endpoint = httpEndpoint
 	}
 }
 
