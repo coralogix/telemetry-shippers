@@ -154,6 +154,12 @@ variable "otel_insecure" {
   default     = true
 }
 
+variable "agent_cpu" {
+  description = "CPU units for the OTEL agent task. Decoupled from memory so the DAEMON task does not reserve the whole host; 1024 leaves room on a t3.medium for application tasks."
+  type        = number
+  default     = 1024
+}
+
 variable "task_cpu" {
   description = "CPU units for the telemetry generator task"
   type        = number

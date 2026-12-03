@@ -68,10 +68,12 @@ locals {
     privileged = true
     # Restart the sidecar if it exits after task start (ECS restart policies are
     # opt-in; without this a crashed OBI stays down until the task recycles).
+    # ECS restart policy: only `enabled` and `restartAttemptPeriod` exist; the period is
+    # minimum 60s and containers exiting earlier are NOT restarted. Combined with the
+    # task-level health check below, a persistently-failing OBI is caught there.
     restartPolicy = {
-      enabled       = true
-      retries       = 3
-      restartPeriod = 30
+      enabled              = true
+      restartAttemptPeriod = 60
     }
     environment = concat([
       {
@@ -268,7 +270,7 @@ resource "aws_cloudwatch_log_group" "obi" {
 
 resource "aws_ecs_task_definition" "coralogix_otel_agent" {
   family                   = "${local.agent_name}-${local.agent_service_suffix}"
-  cpu                      = max(var.memory, 256)
+  cpu                      = var.agent_cpu
   memory                   = var.memory
   network_mode             = "host"
   pid_mode                 = "host"
