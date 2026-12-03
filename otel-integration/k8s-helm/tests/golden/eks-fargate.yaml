@@ -6,7 +6,7 @@ metadata:
   name: otel-agent-eks-fargate-monitoring
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate-monitoring
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -19,7 +19,7 @@ metadata:
   name: otel-agent-eks-fargate
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -32,7 +32,7 @@ metadata:
   name: otel-agent-eks-fargate-monitoring
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate-monitoring
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -54,14 +54,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.393
+            X-Coralogix-Distribution: helm-otel-integration/0.0.394
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.393
+            X-Coralogix-Distribution: helm-otel-integration/0.0.394
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.393
+            X-Coralogix-Distribution: helm-otel-integration/0.0.394
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -86,7 +86,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.393
+            X-Coralogix-Distribution: helm-otel-integration/0.0.394
       debug: {}
     extensions:
       health_check:
@@ -290,7 +290,7 @@ metadata:
   name: otel-agent-eks-fargate-script
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -318,7 +318,7 @@ metadata:
   name: otel-agent-eks-fargate-statefulset
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -340,14 +340,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.393
+            X-Coralogix-Distribution: helm-otel-integration/0.0.394
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.393
+            X-Coralogix-Distribution: helm-otel-integration/0.0.394
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.393
+            X-Coralogix-Distribution: helm-otel-integration/0.0.394
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -372,7 +372,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.393
+            X-Coralogix-Distribution: helm-otel-integration/0.0.394
       debug: {}
     extensions:
       health_check:
@@ -667,7 +667,7 @@ kind: ClusterRole
 metadata:
   name: otel-agent-eks-fargate-monitoring
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate-monitoring
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -699,7 +699,7 @@ kind: ClusterRole
 metadata:
   name: otel-agent-eks-fargate
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -740,7 +740,7 @@ kind: ClusterRoleBinding
 metadata:
   name: otel-agent-eks-fargate-monitoring
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate-monitoring
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -760,7 +760,7 @@ kind: ClusterRoleBinding
 metadata:
   name: otel-agent-eks-fargate
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -781,7 +781,7 @@ metadata:
   name: otel-agent-eks-fargate-monitoring
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate-monitoring
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -817,7 +817,7 @@ metadata:
   name: otel-agent-eks-fargate
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -853,7 +853,7 @@ metadata:
   name: otel-agent-eks-fargate-monitoring
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-monitoring-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate-monitoring
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -871,7 +871,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 9c26c37b00ae3df046f0fc0b796069d9d8e9002eda506f3fc73e4521c706b717
+        checksum/config: 561a887d884cc343e4ec194ce72d8b9af9da82fcd3bb3fc9b9ceb14ff39dcbd4
 
       labels:
         app.kubernetes.io/name: opentelemetry-agent-eks-fargate-monitoring
@@ -966,7 +966,7 @@ metadata:
   name: otel-agent-eks-fargate
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.12
+    helm.sh/chart: opentelemetry-agent-eks-fargate-0.143.13
     app.kubernetes.io/name: opentelemetry-agent-eks-fargate
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.165.0"
@@ -985,7 +985,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: e9e1ac166820ee03a8881c3b90b7372324e36cf45537594bc8abe31aad2f624e
+        checksum/config: dea7d637366b0bdf86257d22aea4ad41afbe1bc4521e21d8f44e9155a13cbe9b
 
       labels:
         app.kubernetes.io/name: opentelemetry-agent-eks-fargate
