@@ -67,14 +67,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -96,7 +96,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
       debug: {}
     extensions:
       file_storage:
@@ -698,14 +698,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -727,13 +727,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
       coralogix/resource_catalog:
         application_name: resource
         domain: eu2.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -1662,14 +1662,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -1691,13 +1691,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
       coralogix/resource_catalog:
         application_name: resource
         domain: eu2.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -2596,7 +2596,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: b2a1e02ea4613fe8392ed40847705d86505060fc3cf896b303c09964e2fe73aa
+        checksum/config: bdc996aeecda22a42efabac077c80daa6c5fb9814411ddfbf17b73e06fa4f700
       labels:
         app.kubernetes.io/name: opentelemetry-agent-windows
         app.kubernetes.io/instance: render-check
@@ -2766,7 +2766,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 9ef0e6259076c36c66635066026770007e6eceeff6ada88280f70a6d66564574
+        checksum/config: a7138ddbae5d78b3a6aa7e1e651464c5ceb23eaa89e08172aac8d4ed194b1500
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: render-check
@@ -2956,7 +2956,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 6a2502a43344ff94a66d992e8d008d725224822515a70f93f06c86632fa01531
+        checksum/config: b0192593bf31758824bb2b297e08b67f4641402d8fd87b9aedd44922e14c2656
 
       labels:
         app.kubernetes.io/name: opentelemetry-cluster-collector
