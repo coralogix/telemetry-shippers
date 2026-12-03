@@ -1,5 +1,13 @@
 # Changelog
 
+### v0.0.77 / 2026-12-03
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.143.13`.
+
+#### Changes from opentelemetry-collector 0.143.13:
+- [Feat] `presets.profilesAnnotationFilter`: select which workloads are profiled by Kubernetes Pod annotation. Enabling it keeps only the Pods annotated `profiling.coralogix.com/enabled: "true"`; `mode: exclude` instead drops the Pods annotated `"false"`. Every condition is scoped to the eBPF profiler's instrumentation scope, so profiles from SDK profilers on the same pipeline are never filtered.
+- [Fix] Resolve merge with main (batching move to exporter queues, k8sControlPlaneMetrics semconv) and regenerate examples for `0.143.13`.
+
 ### v0.0.76 / 2026-12-02
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.143.12`.

@@ -2,6 +2,14 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.394 / 2026-12-03
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.13
+
+#### Changes from opentelemetry-collector 0.143.13:
+- [Feat] `presets.profilesAnnotationFilter`: select which workloads are profiled by Kubernetes Pod annotation. Enabling it keeps only the Pods annotated `profiling.coralogix.com/enabled: "true"`; `mode: exclude` instead drops the Pods annotated `"false"`. Every condition is scoped to the eBPF profiler's instrumentation scope, so profiles from SDK profilers on the same pipeline are never filtered.
+- [Fix] Resolve merge with main (batching move to exporter queues, k8sControlPlaneMetrics semconv) and regenerate examples for `0.143.13`.
+
 ### v0.0.393 / 2026-12-03
 
 - [Chore] Bump the coralogix-operator subchart from 2.24.0 to 2.24.1 ([release notes](https://github.com/coralogix/coralogix-operator/releases/tag/v2.24.1)).
