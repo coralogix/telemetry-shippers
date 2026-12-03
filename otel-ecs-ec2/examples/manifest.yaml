@@ -166,14 +166,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
         metrics:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -193,13 +193,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
       coralogix/resource_catalog:
         application_name: resource
         domain: eu1.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -871,7 +871,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 007f4460c94b773ed5050cde631ed6b101cd0d31e5c53d53c6c2da10dbe4ab01
+        checksum/config: f87ddf6bed1848218497f43254912ef285873100edd1713ea617f42664806b5a
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: ecs-ec2-example

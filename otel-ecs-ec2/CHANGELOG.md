@@ -1,8 +1,16 @@
 # Changelog
 
-### v0.0.77 / 2026-12-02
+### v0.0.78 / 2026-12-03
 
 - [Feat] Add opt-in OpenTelemetry eBPF Instrumentation (OBI) support. Set the Terraform `enable_obi` variable to run OBI (`ghcr.io/open-telemetry/opentelemetry-ebpf-instrumentation/ebpf-instrument:v0.10.0`) as a privileged sidecar in the collector task; it ships application spans & metrics to the node-local collector over OTLP. The OBI config is rendered from the `opentelemetry-ebpf-instrumentation` subchart (the same chart used by the k8s-helm integration) with `make obi-config` into `obi/obi-config.yaml`. See `obi/README.md`.
+
+### v0.0.77 / 2026-12-03
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.143.13`.
+
+#### Changes from opentelemetry-collector 0.143.13:
+- [Feat] `presets.profilesAnnotationFilter`: select which workloads are profiled by Kubernetes Pod annotation. Enabling it keeps only the Pods annotated `profiling.coralogix.com/enabled: "true"`; `mode: exclude` instead drops the Pods annotated `"false"`. Every condition is scoped to the eBPF profiler's instrumentation scope, so profiles from SDK profilers on the same pipeline are never filtered.
+- [Fix] Resolve merge with main (batching move to exporter queues, k8sControlPlaneMetrics semconv) and regenerate examples for `0.143.13`.
 
 ### v0.0.76 / 2026-12-02
 

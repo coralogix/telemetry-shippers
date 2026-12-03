@@ -2,9 +2,17 @@
 
 ## otel-linux-standalone
 
-### v0.0.81 / 2026-12-02
+### v0.0.82 / 2026-12-03
 
 - [Feat] Add opt-in OpenTelemetry eBPF Instrumentation (OBI) support. Set the Terraform `enable_obi` variable to run OBI (`ghcr.io/open-telemetry/opentelemetry-ebpf-instrumentation/ebpf-instrument:v0.10.0`) as a systemd service alongside the collector; it ships application spans & metrics to the node-local collector over OTLP. The OBI config is rendered from the `opentelemetry-ebpf-instrumentation` subchart with `make obi-config` into `obi/obi-config.yaml`. Also decouples agent task sizing from OBI (see terraform variables).
+
+### v0.0.81 / 2026-12-03
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.13
+
+#### Changes from opentelemetry-collector 0.143.13:
+- [Feat] `presets.profilesAnnotationFilter`: select which workloads are profiled by Kubernetes Pod annotation. Enabling it keeps only the Pods annotated `profiling.coralogix.com/enabled: "true"`; `mode: exclude` instead drops the Pods annotated `"false"`. Every condition is scoped to the eBPF profiler's instrumentation scope, so profiles from SDK profilers on the same pipeline are never filtered.
+- [Fix] Resolve merge with main (batching move to exporter queues, k8sControlPlaneMetrics semconv) and regenerate examples for `0.143.13`.
 
 ### v0.0.80 / 2026-12-02
 
