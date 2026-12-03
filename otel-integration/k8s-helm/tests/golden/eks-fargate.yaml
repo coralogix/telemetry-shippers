@@ -54,14 +54,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -86,7 +86,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
       debug: {}
     extensions:
       health_check:
@@ -340,14 +340,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -372,7 +372,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.391
+            X-Coralogix-Distribution: helm-otel-integration/0.0.392
       debug: {}
     extensions:
       health_check:
@@ -871,7 +871,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 73cc8b59a496ec1bc2316950ae321f49e9ca3772d4a0ff2f045a1bc08b51668b
+        checksum/config: 3f3d14dafbb4144180fa11a50c71fc488e48aa20340e95f6aa57ce81844faa00
 
       labels:
         app.kubernetes.io/name: opentelemetry-agent-eks-fargate-monitoring
@@ -985,7 +985,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 4d578ca2f2834a84950c28a67ece36754b49e145d0477c88bd92e4bb1b0b8001
+        checksum/config: c78fc517ab22dc7f6a6f8b6d1981585df4ebba805ce591f0c9605c65f116dad2
 
       labels:
         app.kubernetes.io/name: opentelemetry-agent-eks-fargate
