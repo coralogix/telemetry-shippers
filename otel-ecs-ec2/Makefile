@@ -12,8 +12,14 @@ MANIFEST_EBPF_FILE ?= $(OUTPUT_DIR)/manifest-ebpf.yaml
 OBI_CONFIG_FILE ?= $(CHART_PATH)/obi/obi-config.yaml
 EBPF_ENABLE_SET ?= --set opentelemetry-ebpf-profiler.enabled=true
 OBI_ENABLE_SET ?= --set opentelemetry-ebpf-instrumentation.enabled=true
-DOMAIN_SET ?= --set global.domain=$(CORALOGIX_DOMAIN)
-CORALOGIX_DOMAIN ?= eu1.coralogix.com
+# Domain override: only passed to helm when explicitly set (make CORALOGIX_DOMAIN=...).
+# Unset, the domain comes from the values file — a user's custom global.domain is preserved.
+CORALOGIX_DOMAIN ?=
+ifneq ($(strip $(CORALOGIX_DOMAIN)),)
+DOMAIN_SET = --set global.domain=$(CORALOGIX_DOMAIN)
+else
+DOMAIN_SET =
+endif
 
 HELM ?= helm
 YQ ?= yq
