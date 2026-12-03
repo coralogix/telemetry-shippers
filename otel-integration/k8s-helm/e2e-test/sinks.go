@@ -116,10 +116,10 @@ func setupReceiverPorts(cfg *otlpreceiver.Config, ports *ReceiverPorts) {
 		grpcEndpoint = "0.0.0.0:" + strconv.Itoa(ports.Grpc)
 		httpEndpoint = "0.0.0.0:" + strconv.Itoa(ports.Http)
 	}
-	if grpcCfg := cfg.Protocols.GRPC.Get(); grpcCfg != nil {
+	if grpcCfg := cfg.Protocols.GRPC.GetOrInsertDefault(); grpcCfg != nil {
 		grpcCfg.NetAddr.Endpoint = grpcEndpoint
 	}
-	if httpCfg := cfg.Protocols.HTTP.Get(); httpCfg != nil {
+	if httpCfg := cfg.Protocols.HTTP.GetOrInsertDefault(); httpCfg != nil {
 		httpCfg.ServerConfig.NetAddr.Endpoint = httpEndpoint
 	}
 }
