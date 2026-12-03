@@ -228,31 +228,23 @@ resource "aws_autoscaling_group" "ecs" {
   # user-data. Without an instance refresh, enabling OBI (or changing obi_config)
   # on an already-applied cluster only affects newly launched instances — existing
   # ones never get the file and the new task revision starts a sidecar that
-  # exits (OBI exits when its config file is missing).
-  # Instance refresh is intentionally gated on enable_obi: it replaces ALL
-  # instances on any matching change, which is a behaviour change existing
-  # non-OBI users shouldn't absorb. When enabled, the launch-template version
-  # pin above makes user-data changes (e.g. a new obi_config) reach existing
-  # instances too. Note: per AWS docs, refresh `triggers` only supports "tag",
-  # so a refresh is started by Terraform's launch-template version change here
-  # (the ASG replaces instances because the pinned version argument changes);
-  # incidental drift such as a new SSM-recommended AMI ID will also produce a
-  # new launch-template version and therefore a rollout when OBI is enabled.
-  # NOTE: the refresh block below starts a rolling replacement when the ASG's
-  # tags change (the only supported trigger key) — and Terraform's launch-template
-  # version bump also replaces LT-managed properties for new instances. AMI drift
-  # from the SSM recommended parameter produces new launch-template versions but
-  # does NOT itself start a refresh (only tag changes do). This is deliberate:
-  # a silent no-refresh default avoids unexpected fleet rolls; operators who
-  # change OBI config should re-tag the ASG (or re-apply a tag change) to roll
-  # existing instances onto the new /etc/obi/obi-config.yml.
-  instance_refresh {
-    strategy = "Rolling"
-    preferences {
-      min_healthy_percentage = 100
-      instance_warmup        = 300
+  # exits (OBI exits when its config file is missing). The refresh is gated on
+  # enable_obi so existing non-OBI users never gain a fleet-rolling behaviour:
+  # with it enabled, changing obi_config updates the launch template, and the
+  # operator re-tags the ASG (the only supported refresh trigger per AWS docs)
+  # to roll existing instances onto the new config. AMI drift from the SSM
+  # recommended parameter yields a new launch-template version but does NOT
+  # itself start a refresh.
+  dynamic "instance_refresh" {
+    for_each = var.enable_obi ? [1] : []
+    content {
+      strategy = "Rolling"
+      preferences {
+        min_healthy_percentage = 100
+        instance_warmup        = 300
+      }
+      triggers = ["tag"]
     }
-    triggers = ["tag"]
   }
 
   tag {
@@ -263,6 +255,15 @@ resource "aws_autoscaling_group" "ecs" {
 
   lifecycle {
     create_before_destroy = true
+
+    precondition {
+      # A 2048 MiB task cannot fit on a 1-GiB instance: with enable_obi the
+      # memory floor is 2048 MiB, so a micro-class instance type would leave
+      # the agent task stuck PENDING and all telemetry silently stopped.
+      # t3.small (2 GiB) and up are fine.
+      condition     = !var.enable_obi || !can(regex("micro$", local.effective_instance_type))
+      error_message = "enable_obi requires at least 2 GiB of instance memory for the agent task (2048 MiB floor). Use a t3.small or larger instance type."
+    }
   }
 
   depends_on = [aws_ecs_cluster.this]
