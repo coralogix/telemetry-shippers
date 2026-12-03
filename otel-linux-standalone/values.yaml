@@ -211,8 +211,8 @@ opentelemetry-ebpf-instrumentation:
       prometheus_export:
         port: 0
       # Drop the Kubernetes-only network filter from the subchart defaults
-      # (nulling the sub-table works on Helm 3.14+/4.x and keeps any operator
-      # supplied filter keys, so `make obi-config` no longer needs `del(.filter)`).
+      # (nulling the sub-table works on Helm 3.14+/4.x and preserves any
+      # operator-supplied filter keys).
       filter:
         network: null
       attributes:
