@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.395 / 2026-12-04
+
+- [Chore] Bump operator chart and autoinstrumentation images to match OpenTelemetry Operator v0.164.0 (operator chart `0.129.1` -> `0.130.0`,java `2.32.0` -> `2.34.0`,python `0.66b1` -> `0.66b2`,dotnet `1.17.0` -> `1.20.0`).
+
 ### v0.0.394 / 2026-12-03
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.143.13
