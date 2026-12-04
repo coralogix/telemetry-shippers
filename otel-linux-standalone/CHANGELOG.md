@@ -2,6 +2,10 @@
 
 ## otel-linux-standalone
 
+### v0.0.82 / 2026-12-03
+
+- [Feat] Add opt-in OpenTelemetry eBPF Instrumentation (OBI) support. Set the Terraform `enable_obi` variable to run OBI (`ghcr.io/open-telemetry/opentelemetry-ebpf-instrumentation/ebpf-instrument:v0.10.0`) as a systemd service alongside the collector; it ships application spans & metrics to the node-local collector over OTLP. The OBI config is rendered from the `opentelemetry-ebpf-instrumentation` subchart with `make obi-config` into `obi/obi-config.yaml`. Also decouples agent task sizing from OBI (see terraform variables).
+
 ### v0.0.81 / 2026-12-03
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.143.13

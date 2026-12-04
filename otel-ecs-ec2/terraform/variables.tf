@@ -10,7 +10,7 @@ variable "cluster_name" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for ECS capacity"
+  description = "EC2 instance type for ECS capacity. Default t3.micro; enabling OBI auto-upgrades to t3.medium (2 GiB task) unless overridden."
   type        = string
   default     = "t3.micro"
 }
@@ -58,7 +58,7 @@ variable "image_version" {
 }
 
 variable "memory" {
-  description = "Memory (MiB) assigned to the OTEL agent task"
+  description = "Memory (MiB) assigned to the OTEL agent task. Default 256; enabling OBI auto-upgrades to 2048 (OBI is OOM-killed at 256 MiB, exit 137) unless overridden."
   type        = number
   default     = 256
 }
@@ -154,6 +154,12 @@ variable "otel_insecure" {
   default     = true
 }
 
+variable "agent_cpu" {
+  description = "CPU units for the OTEL agent task. Default 256; enabling OBI auto-upgrades to 1024 (half a t3.medium) unless overridden."
+  type        = number
+  default     = 256
+}
+
 variable "task_cpu" {
   description = "CPU units for the telemetry generator task"
   type        = number
@@ -164,4 +170,39 @@ variable "task_memory" {
   description = "Memory (MiB) for the telemetry generator task"
   type        = number
   default     = 256
+}
+
+# ---------------------------------------------------------------------------
+# OpenTelemetry eBPF Instrumentation (OBI)
+# ---------------------------------------------------------------------------
+# When enabled, OBI runs as a privileged sidecar in the collector task and
+# ships application spans & metrics to the node-local collector over OTLP.
+variable "enable_obi" {
+  description = "Run the OpenTelemetry eBPF Instrumentation (OBI) sidecar alongside the collector"
+  type        = bool
+  default     = false
+}
+
+variable "obi_image" {
+  description = "OBI (ebpf-instrument) image repository"
+  type        = string
+  default     = "ghcr.io/open-telemetry/opentelemetry-ebpf-instrumentation/ebpf-instrument"
+}
+
+variable "obi_image_version" {
+  description = "OBI (ebpf-instrument) image tag. (The linux-standalone module installs the OBI release binary instead; its `obi_version` is the release git tag.)"
+  type        = string
+  default     = "v0.10.0"
+}
+
+variable "obi_context_propagation" {
+  description = "OBI eBPF distributed context propagation mode (OTEL_EBPF_BPF_CONTEXT_PROPAGATION). Set to \"disabled\" to turn off."
+  type        = string
+  default     = "headers,tcp"
+}
+
+variable "obi_config" {
+  description = "Full OBI configuration YAML. Defaults to the rendered obi/obi-config.yaml; set to override the entire config."
+  type        = string
+  default     = null
 }

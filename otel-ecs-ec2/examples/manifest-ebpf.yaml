@@ -6,7 +6,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.13
+    helm.sh/chart: opentelemetry-agent-0.143.12
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.165.0"
@@ -19,7 +19,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-ebpf-profiler
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.13
+    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.12
     app.kubernetes.io/name: opentelemetry-ebpf-profiler
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.165.0"
@@ -32,7 +32,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.13
+    helm.sh/chart: opentelemetry-agent-0.143.12
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.165.0"
@@ -179,14 +179,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
         metrics:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -206,13 +206,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
       coralogix/resource_catalog:
         application_name: resource
         domain: eu1.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -238,7 +238,7 @@ data:
             cx.agent.type: agent
             cx.cluster.name: ''
             cx.provider.name: aws
-            helm.chart.opentelemetry-agent.version: 0.143.13
+            helm.chart.opentelemetry-agent.version: 0.143.12
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -868,7 +868,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-ebpf-profiler-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.13
+    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.12
     app.kubernetes.io/name: opentelemetry-ebpf-profiler
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.165.0"
@@ -890,14 +890,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
         metrics:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -917,7 +917,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.77
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
     extensions:
       health_check:
         endpoint: ${env:MY_POD_IP}:13133
@@ -928,7 +928,7 @@ data:
             cx.agent.type: agent
             cx.cluster.name: ''
             cx.provider.name: aws
-            helm.chart.opentelemetry-ebpf-profiler.version: 0.143.13
+            helm.chart.opentelemetry-ebpf-profiler.version: 0.143.12
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -1017,7 +1017,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.13
+    helm.sh/chart: opentelemetry-agent-0.143.12
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.165.0"
@@ -1033,7 +1033,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 936603d007e9c829d24eae42d02fa49b158e562392941aa772dc85d44f39a565
+        checksum/config: f87ddf6bed1848218497f43254912ef285873100edd1713ea617f42664806b5a
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: ecs-ec2-example
@@ -1149,7 +1149,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-ebpf-profiler-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.13
+    helm.sh/chart: opentelemetry-ebpf-profiler-0.143.12
     app.kubernetes.io/name: opentelemetry-ebpf-profiler
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.165.0"
@@ -1165,7 +1165,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 45f57462028e8b45883e37da905233af5e244adb393b00973b36ad263ad21006
+        checksum/config: 7faeade2ab80b68849fea338656681b0d81c055ac8dbba1c435427149856f67c
       labels:
         app.kubernetes.io/name: opentelemetry-ebpf-profiler
         app.kubernetes.io/instance: ecs-ec2-example

@@ -43,10 +43,70 @@ locals {
   ecs_ami              = jsondecode(data.aws_ssm_parameter.ecs_ami.value)
   cluster_subnet_ids   = data.aws_subnets.default.ids
   agent_name           = "coralogix-otel-agent"
+  obi_name             = "coralogix-obi"
   telemetrygen_name    = "telemetrygen"
   otel_config          = file("${path.module}/../examples/otel-config.yaml")
   agent_service_suffix = random_string.agent_suffix.result
   telemetry_suffix     = random_string.telemetrygen_suffix.result
+
+  # OBI config: the rendered default (obi/obi-config.yaml) unless fully overridden.
+  obi_config      = var.obi_config != null ? var.obi_config : file("${path.module}/../obi/obi-config.yaml")
+  obi_config_path = "/etc/obi/obi-config.yml"
+
+  # Written to the host by the launch template when OBI is enabled, then
+  # bind-mounted read-only into the OBI sidecar at OTEL_EBPF_CONFIG_PATH.
+  obi_user_data = <<-OBI
+    mkdir -p /etc/obi
+    echo '${base64encode(local.obi_config)}' | base64 -d > ${local.obi_config_path}
+  OBI
+
+  # The OBI sidecar container definition, appended to the agent task when enabled.
+  obi_container = {
+    name       = local.obi_name
+    image      = "${var.obi_image}:${var.obi_image_version}"
+    essential  = false
+    privileged = true
+    # Restart the sidecar if it exits (ECS restart policies are opt-in; without
+    # this a crashed OBI stays down until the task recycles). Note: only `enabled`
+    # and `restartAttemptPeriod` exist; the period is minimum 60s and containers
+    # exiting earlier are NOT restarted. OBI has no health check of its own — the
+    # task health check only covers the collector — so instrumentation loss from a
+    # persistently-failing OBI is silent by design (non-essential sidecar).
+    restartPolicy = {
+      enabled              = true
+      restartAttemptPeriod = 60
+    }
+    environment = concat([
+      {
+        name  = "OTEL_EBPF_CONFIG_PATH"
+        value = local.obi_config_path
+      }
+      ], var.obi_context_propagation != "disabled" ? [
+      {
+        name  = "OTEL_EBPF_BPF_CONTEXT_PROPAGATION"
+        value = var.obi_context_propagation
+      }
+    ] : [])
+    mountPoints = [
+      { sourceVolume = "obi-config", containerPath = "/etc/obi", readOnly = true },
+      { sourceVolume = "host-proc", containerPath = "/proc", readOnly = true },
+      { sourceVolume = "cgroup", containerPath = "/sys/fs/cgroup" },
+      { sourceVolume = "debugfs", containerPath = "/sys/kernel/debug", readOnly = true },
+      { sourceVolume = "bpf", containerPath = "/sys/fs/bpf" },
+      { sourceVolume = "tracefs", containerPath = "/sys/kernel/tracing", readOnly = true }
+    ]
+    dependsOn = [
+      { containerName = local.agent_name, condition = "START" }
+    ]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = var.enable_obi ? aws_cloudwatch_log_group.obi[0].name : ""
+        "awslogs-region"        = var.aws_region
+        "awslogs-stream-prefix" = "ecs"
+      }
+    }
+  }
 }
 
 resource "aws_security_group" "ecs_instances" {
@@ -94,10 +154,20 @@ resource "aws_iam_instance_profile" "ecs_instance" {
   role = aws_iam_role.ecs_instance.name
 }
 
+# OBI sizing policy: defaults stay at the pre-OBI values (t3.micro / 256 MiB /
+# 256 CPU) so users who never enable OBI see no change. Enabling OBI upgrades
+# task memory (OBI is OOM-killed at 256 MiB), task CPU, and the instance type —
+# each still overridable explicitly via its variable.
+locals {
+  agent_task_cpu          = var.enable_obi ? max(var.agent_cpu, 1024) : var.agent_cpu
+  agent_task_memory       = var.enable_obi ? max(var.memory, 2048) : var.memory
+  effective_instance_type = var.enable_obi && var.instance_type == "t3.micro" ? "t3.medium" : var.instance_type
+}
+
 resource "aws_launch_template" "ecs" {
   name_prefix   = "${var.cluster_name}-lt-"
   image_id      = local.ecs_ami.image_id
-  instance_type = var.instance_type
+  instance_type = local.effective_instance_type
 
   iam_instance_profile {
     name = aws_iam_instance_profile.ecs_instance.name
@@ -112,6 +182,7 @@ resource "aws_launch_template" "ecs" {
     kernel.perf_event_paranoid=1
     SYSCTL
     sysctl -p /etc/sysctl.d/99-ebpf.conf
+    ${var.enable_obi ? local.obi_user_data : ""}
   EOT
   )
 
@@ -145,8 +216,35 @@ resource "aws_autoscaling_group" "ecs" {
   vpc_zone_identifier = local.cluster_subnet_ids
 
   launch_template {
-    id      = aws_launch_template.ecs.id
-    version = "$Latest"
+    id = aws_launch_template.ecs.id
+    # Pin to the concrete latest_version (not "$Latest"): new instances always
+    # get the current user-data, and an explicit version change makes
+    # launch-template-driven refreshes detectable (with "$Latest" nothing is
+    # ever seen as changed).
+    version = aws_launch_template.ecs.latest_version
+  }
+
+  # The OBI sidecar config (/etc/obi/obi-config.yml) is written by launch-template
+  # user-data. Without an instance refresh, enabling OBI (or changing obi_config)
+  # on an already-applied cluster only affects newly launched instances — existing
+  # ones never get the file and the new task revision starts a sidecar that
+  # exits (OBI exits when its config file is missing). The refresh is gated on
+  # enable_obi so existing non-OBI users never gain a fleet-rolling behaviour:
+  # with it enabled, changing obi_config updates the launch template, and the
+  # operator re-tags the ASG (the only supported refresh trigger per AWS docs)
+  # to roll existing instances onto the new config. AMI drift from the SSM
+  # recommended parameter yields a new launch-template version but does NOT
+  # itself start a refresh.
+  dynamic "instance_refresh" {
+    for_each = var.enable_obi ? [1] : []
+    content {
+      strategy = "Rolling"
+      preferences {
+        min_healthy_percentage = 100
+        instance_warmup        = 300
+      }
+      triggers = ["tag"]
+    }
   }
 
   tag {
@@ -157,6 +255,15 @@ resource "aws_autoscaling_group" "ecs" {
 
   lifecycle {
     create_before_destroy = true
+
+    precondition {
+      # A 2048 MiB task cannot fit on a 1-GiB instance: with enable_obi the
+      # memory floor is 2048 MiB, so a micro-class instance type would leave
+      # the agent task stuck PENDING and all telemetry silently stopped.
+      # t3.small (2 GiB) and up are fine.
+      condition     = !var.enable_obi || !can(regex("micro$", local.effective_instance_type))
+      error_message = "enable_obi requires at least 2 GiB of instance memory for the agent task (2048 MiB floor). Use a t3.small or larger instance type."
+    }
   }
 
   depends_on = [aws_ecs_cluster.this]
@@ -184,10 +291,17 @@ resource "aws_cloudwatch_log_group" "otel_agent" {
   tags              = local.default_tags
 }
 
+resource "aws_cloudwatch_log_group" "obi" {
+  count             = var.enable_obi ? 1 : 0
+  name              = "/ecs/${local.obi_name}-${local.agent_service_suffix}"
+  retention_in_days = 7
+  tags              = local.default_tags
+}
+
 resource "aws_ecs_task_definition" "coralogix_otel_agent" {
   family                   = "${local.agent_name}-${local.agent_service_suffix}"
-  cpu                      = max(var.memory, 256)
-  memory                   = var.memory
+  cpu                      = local.agent_task_cpu
+  memory                   = local.agent_task_memory
   network_mode             = "host"
   pid_mode                 = "host"
   requires_compatibilities = ["EC2"]
@@ -233,7 +347,15 @@ resource "aws_ecs_task_definition" "coralogix_otel_agent" {
     host_path = "/sys/kernel/tracing"
   }
 
-  container_definitions = jsonencode([
+  dynamic "volume" {
+    for_each = var.enable_obi ? [1] : []
+    content {
+      name      = "obi-config"
+      host_path = "/etc/obi"
+    }
+  }
+
+  container_definitions = jsonencode(concat([
     {
       name       = local.agent_name
       image      = "${var.image}:${var.image_version}"
@@ -300,7 +422,7 @@ resource "aws_ecs_task_definition" "coralogix_otel_agent" {
         }
       }
     }
-  ])
+  ], var.enable_obi ? [local.obi_container] : []))
 
   tags = merge({
     Name = "${local.agent_name}-${local.agent_service_suffix}"

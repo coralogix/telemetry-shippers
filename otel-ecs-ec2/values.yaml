@@ -5,7 +5,7 @@ global:
   defaultSubsystemName: "integration"
   logLevel: "info"
   collectionInterval: "30s"
-  version: "0.0.77"
+  version: "0.0.78"
   deploymentEnvironmentName: ""
 
 opentelemetry-agent:
@@ -378,3 +378,50 @@ opentelemetry-ebpf-profiler:
   config:
     exporters:
       debug: null
+
+# OpenTelemetry eBPF Instrumentation (OBI)
+# ----------------------------------------
+# OBI is rendered from the shared `opentelemetry-ebpf-instrumentation` subchart —
+# the same chart the k8s-helm integration uses — so the OBI config is produced via
+# Helm exactly like the collector config, and the onboarding UI/backend can render
+# it the same way. The subchart supplies the base config (ebpf buffer sizes,
+# payload_extraction incl. GenAI, redis_db_cache, prometheus_export, health_check,
+# gen_ai attribute select); this section only applies the host (non-k8s) overrides:
+# host-process discovery (open_ports/exe_path) instead of the Kubernetes namespace
+# selector, export to the node-local collector on 127.0.0.1 (the ECS task is
+# host-networked), and Kubernetes-specific bits disabled.
+#
+# Render the OBI config with `make obi-config`. On ECS EC2 OBI runs as a privileged
+# sidecar (see terraform/); enable it via the Terraform `enable_obi` variable.
+# Disabled by default (only gates rendering of the OBI ConfigMap).
+opentelemetry-ebpf-instrumentation:
+  enabled: false
+  config:
+    data:
+      # Host-process discovery replaces the Kubernetes namespace selector.
+      discovery:
+        instrument:
+          # Instrument every process with a listening port. Narrow this (e.g. a
+          # port range or exe_path globs) to scope instrumentation.
+          - open_ports: "1-65535"
+        exclude_instrument:
+          - exe_path: "*ebpf-instrument*"
+          - exe_path: "*otelcol*"
+          - exe_path: "*cdot*"
+      # Export to the node-local collector (host-networked task → 127.0.0.1).
+      otel_traces_export:
+        endpoint: "http://127.0.0.1:4317"
+      otel_metrics_export:
+        endpoint: "http://127.0.0.1:4318"
+      # Prometheus listener has no consumer on a bare host/ECS task, and OBI
+      # SIGINTs itself if the port is taken — disable it (port 0 = off).
+      prometheus_export:
+        port: 0
+      # Drop the Kubernetes-only network filter from the subchart defaults
+      # (nulling the sub-table works on Helm 3.14+/4.x and preserves any
+      # operator-supplied filter keys).
+      filter:
+        network: null
+      attributes:
+        kubernetes:
+          enable: false

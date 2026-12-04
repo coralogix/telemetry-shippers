@@ -2,6 +2,10 @@
 
 ## otel-windows-standalone
 
+### v0.0.82 / 2026-12-03
+
+- [Chore] Sync chart version with otel-linux-standalone for the standalone release automation. No chart content changes.
+
 ### v0.0.81 / 2026-12-03
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.143.13
