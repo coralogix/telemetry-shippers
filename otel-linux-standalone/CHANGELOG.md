@@ -2,6 +2,16 @@
 
 ## otel-linux-standalone
 
+### v0.0.82 / 2026-12-04
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.143.14
+
+#### Changes from opentelemetry-collector 0.143.14:
+- [Change] Enable query samples, top queries with estimated plans, and catalog snapshots by default for PostgreSQL and MySQL. PostgreSQL also enables activity snapshots and shows idle sessions for one collection interval after they become idle. Server logs are opt-in.
+- [Feat] Default the cloud provider and platform for RDS and Aurora on PostgreSQL and MySQL. With IAM auth, discover the AWS instance ID and engine for instance catalog records, with fallbacks in `resourceAttributes`. Link instance and schema records using the same region and the direct endpoint ID or `instanceId`.
+- [Feat] Report client connections with `database`, `user`, and `state` labels in `db.server.connection.count` for PostgreSQL and MySQL. Tag DB monitoring exports with `cx-source-integration-type=infra-monitoring-db`.
+- [Feat] Reject shared DB monitoring exporters at render time when they can tag other telemetry with the DB monitoring header.
+
 ### v0.0.81 / 2026-12-03
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.143.13
