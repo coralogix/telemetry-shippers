@@ -87,7 +87,7 @@ jobs:
       - uses: actions/checkout@v4
       
       - name: Install (default)
-        run: sudo CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh
+        run: CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh
         
       - name: Verify service running
         run: sudo systemctl is-active otelcol-contrib
@@ -113,7 +113,7 @@ jobs:
       - uses: actions/checkout@v4
       
       - name: Install specific version
-        run: sudo CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh -v 0.140.1
+        run: CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh -v 0.140.1
         
       - name: Verify version
         run: /usr/bin/otelcol-contrib --version | grep "0.140.1"
@@ -163,7 +163,7 @@ jobs:
             > /tmp/test-config.yaml
           
       - name: Install with discovery config
-        run: sudo CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh -c /tmp/test-config.yaml
+        run: CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh -c /tmp/test-config.yaml
         
       - name: Verify custom config loaded
         run: |
@@ -194,7 +194,7 @@ jobs:
       - uses: actions/checkout@v4
       
       - name: Install (default version with default config)
-        run: sudo CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh
+        run: CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh
         
       - name: Verify default config exists
         run: |
@@ -226,7 +226,7 @@ jobs:
             > /tmp/new-config.yaml
         
       - name: Upgrade with new config (auto-detects and replaces)
-        run: sudo CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh -c /tmp/new-config.yaml
+        run: CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/standalone/coralogix-otel-collector.sh -c /tmp/new-config.yaml
         
       - name: Verify new config loaded
         run: |
@@ -490,6 +490,61 @@ jobs:
           
       - name: Uninstall
         run: bash ./otel-installer/docker/docker-install.sh --uninstall
+
+  docker-profiling:
+    name: Docker - eBPF Profiling
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create config with a profiles pipeline
+        run: |
+          printf '%s\n' \
+            'receivers:' \
+            '  otlp:' \
+            '    protocols:' \
+            '      grpc:' \
+            '        endpoint: 0.0.0.0:4317' \
+            'exporters:' \
+            '  debug:' \
+            '    verbosity: basic' \
+            'service:' \
+            '  pipelines:' \
+            '    profiles:' \
+            '      receivers: [otlp]' \
+            '      exporters: [debug]' \
+            > /tmp/profiles-config.yaml
+
+      - name: Install with profiling
+        run: CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/docker/docker-install.sh -c /tmp/profiles-config.yaml --enable-profiling
+
+      - name: Verify both containers running
+        run: |
+          docker ps | grep coralogix-otel-collector
+          docker ps | grep coralogix-ebpf-profiler
+
+      - name: Verify profiles reach the collector
+        run: |
+          for _ in $(seq 1 30); do
+            if docker logs coralogix-otel-collector 2>&1 | grep -q "Profiles"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Show container logs
+        if: always()
+        run: |
+          docker logs coralogix-ebpf-profiler 2>&1 | tail -30
+          docker logs coralogix-otel-collector 2>&1 | tail -30
+
+      - name: Uninstall
+        run: |
+          bash ./otel-installer/docker/docker-install.sh --uninstall
+          ! docker ps -a | grep coralogix-ebpf-profiler
 
   docker-supervisor:
     name: Docker - Supervisor Mode

@@ -4,6 +4,10 @@ All notable changes to the OTel Installer scripts will be documented in this fil
 
 ## [Unreleased]
 
+### Added
+- Docker installer accepts `--enable-profiling` to also run the eBPF profiler as a privileged container next to the collector. The profiler sends profiles over OTLP to the collector, which runs with the profiles feature gate. In Supervisor mode the profiler uses the supervised eBPF profiler image and connects to Fleet Management as agent type `ebpf-profiler`, and the base collector config gets a `profiles` pipeline to the Coralogix exporter so profiles flow before Fleet Management sends a configuration. `--profiler-version` sets the profiler image tag.
+- Document running the eBPF profiler as a systemd service on Linux hosts without Docker.
+
 ## [0.2.6] - 2026-11-27
 
 ### Added
