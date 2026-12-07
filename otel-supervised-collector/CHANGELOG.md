@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.21.0 - 2026-12-06
+
+- [chore] Bump Collector and Supervisor to version 0.166.0.
+
 ## v0.19.0 - 2026-11-11
 
 - [chore] Bump supervised collector image to version 0.19.0.
