@@ -99,81 +99,81 @@ On a host without Docker, run the collector with the [standalone installer](../s
 
 1. Install the collector with a config that has the `profiles` pipeline shown above, then enable profiles support:
 
-    ```bash
-    sudo tee /etc/systemd/system/otelcol-contrib.service.d/profiles.conf >/dev/null <<'EOF'
-    [Service]
-    Environment="OTELCOL_OPTIONS=--config /etc/otelcol-contrib/config.yaml --feature-gates=service.profilesSupport"
-    EOF
-    sudo systemctl daemon-reload && sudo systemctl restart otelcol-contrib
-    ```
+   ```bash
+   sudo tee /etc/systemd/system/otelcol-contrib.service.d/profiles.conf >/dev/null <<'EOF'
+   [Service]
+   Environment="OTELCOL_OPTIONS=--config /etc/otelcol-contrib/config.yaml --feature-gates=service.profilesSupport"
+   EOF
+   sudo systemctl daemon-reload && sudo systemctl restart otelcol-contrib
+   ```
 
 2. Download the profiler and verify its checksum. Use `arm64` instead of `amd64` on arm64 hosts:
 
-    ```bash
-    VERSION=0.165.0
-    TARBALL="otelcol-ebpf-profiler_${VERSION}_linux_amd64.tar.gz"
-    curl -fsSLO "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${VERSION}/${TARBALL}"
-    curl -fsSLO "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${VERSION}/${TARBALL}.sha256"
-    sha256sum -c "${TARBALL}.sha256"
-    tar -xzf "$TARBALL" otelcol-ebpf-profiler
-    sudo install -m 0755 otelcol-ebpf-profiler /usr/local/bin/otelcol-ebpf-profiler
-    ```
+   ```bash
+   VERSION=0.165.0
+   TARBALL="otelcol-ebpf-profiler_${VERSION}_linux_amd64.tar.gz"
+   curl -fsSLO "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${VERSION}/${TARBALL}"
+   curl -fsSLO "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${VERSION}/${TARBALL}.sha256"
+   sha256sum -c "${TARBALL}.sha256"
+   tar -xzf "$TARBALL" otelcol-ebpf-profiler
+   sudo install -m 0755 otelcol-ebpf-profiler /usr/local/bin/otelcol-ebpf-profiler
+   ```
 
 3. Save the profiler config as `/etc/otelcol-ebpf-profiler/config.yaml`:
 
-    ```yaml
-    receivers:
-      profiling:
+   ```yaml
+   receivers:
+     profiling:
 
-    processors:
-      memory_limiter:
-        check_interval: 5s
-        limit_percentage: 80
-        spike_limit_percentage: 25
-      resourcedetection:
-        detectors: [env, system, ec2]
-        timeout: 2s
-        override: false
-        system:
-          hostname_sources: [os]
-          resource_attributes:
-            host.id:
-              enabled: true
+   processors:
+     memory_limiter:
+       check_interval: 5s
+       limit_percentage: 80
+       spike_limit_percentage: 25
+     resourcedetection:
+       detectors: [env, system, ec2]
+       timeout: 2s
+       override: false
+       system:
+         hostname_sources: [os]
+         resource_attributes:
+           host.id:
+             enabled: true
 
-    exporters:
-      otlp_grpc/collector:
-        endpoint: localhost:4317
-        tls:
-          insecure: true
+   exporters:
+     otlp_grpc/collector:
+       endpoint: localhost:4317
+       tls:
+         insecure: true
 
-    service:
-      pipelines:
-        profiles:
-          receivers: [profiling]
-          processors: [memory_limiter, resourcedetection]
-          exporters: [otlp_grpc/collector]
-    ```
+   service:
+     pipelines:
+       profiles:
+         receivers: [profiling]
+         processors: [memory_limiter, resourcedetection]
+         exporters: [otlp_grpc/collector]
+   ```
 
 4. Create and start the service:
 
-    ```bash
-    sudo tee /etc/systemd/system/otelcol-ebpf-profiler.service >/dev/null <<'EOF'
-    [Unit]
-    Description=OpenTelemetry eBPF profiler
-    After=network-online.target otelcol-contrib.service
-    Wants=network-online.target
+   ```bash
+   sudo tee /etc/systemd/system/otelcol-ebpf-profiler.service >/dev/null <<'EOF'
+   [Unit]
+   Description=OpenTelemetry eBPF profiler
+   After=network-online.target otelcol-contrib.service
+   Wants=network-online.target
 
-    [Service]
-    ExecStart=/usr/local/bin/otelcol-ebpf-profiler --config /etc/otelcol-ebpf-profiler/config.yaml --feature-gates=service.profilesSupport
-    Restart=always
-    RestartSec=5
-    User=root
+   [Service]
+   ExecStart=/usr/local/bin/otelcol-ebpf-profiler --config /etc/otelcol-ebpf-profiler/config.yaml --feature-gates=service.profilesSupport
+   Restart=always
+   RestartSec=5
+   User=root
 
-    [Install]
-    WantedBy=multi-user.target
-    EOF
-    sudo systemctl daemon-reload && sudo systemctl enable --now otelcol-ebpf-profiler
-    ```
+   [Install]
+   WantedBy=multi-user.target
+   EOF
+   sudo systemctl daemon-reload && sudo systemctl enable --now otelcol-ebpf-profiler
+   ```
 
 Check it with `sudo journalctl -u otelcol-ebpf-profiler -f`.
 
@@ -228,32 +228,32 @@ extensions:
 
 ## Script Options
 
-| Option                           | Description                                                                                                                        |
-|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| `-v, --version <version>`        | Local configuration mode: collector image tag (default: Helm chart `appVersion`)                                                   |
-| `--collector-version <version>`  | Collector image version (local configuration mode)                                                                                 |
-| `--supervisor-version <version>` | Supervised collector image tag (supervisor mode; default: `otel-supervised-collector/CURRENT_IMAGE_VERSION`)                       |
-| `-c, --config <path>`            | Path to custom configuration file                                                                                                  |
-| `-s, --supervisor`               | Use supervisor mode                                                                                                                |
-| `--disable-package-upgrades`     | Disable Collector package upgrades in Supervisor mode                                                                              |
-| `--opamp-attribute <key=value>`  | Add a repeatable Supervisor OpAMP non-identifying agent attribute; supervisor mode only. Duplicate and built-in keys are rejected. |
-| `--memory-limit <MiB>`           | Memory limit in MiB for the collector (default: 512)                                                                               |
-|                                  | Config must reference: `${env:OTEL_MEMORY_LIMIT_MIB}`                                                                              |
-|                                  | (ignored in supervisor mode)                                                                                                       |
-| `--enable-profiling`             | Also run the eBPF profiler container (Linux only). See [eBPF Profiling](#ebpf-profiling-opt-in)                                    |
+| Option                           | Description                                                                                                                                 |
+|----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| `-v, --version <version>`        | Local configuration mode: collector image tag (default: Helm chart `appVersion`)                                                            |
+| `--collector-version <version>`  | Collector image version (local configuration mode)                                                                                          |
+| `--supervisor-version <version>` | Supervised collector image tag (supervisor mode; default: `otel-supervised-collector/CURRENT_IMAGE_VERSION`)                                |
+| `-c, --config <path>`            | Path to custom configuration file                                                                                                           |
+| `-s, --supervisor`               | Use supervisor mode                                                                                                                         |
+| `--disable-package-upgrades`     | Disable Collector package upgrades in Supervisor mode                                                                                       |
+| `--opamp-attribute <key=value>`  | Add a repeatable Supervisor OpAMP non-identifying agent attribute; supervisor mode only. Duplicate and built-in keys are rejected.          |
+| `--memory-limit <MiB>`           | Memory limit in MiB for the collector (default: 512)                                                                                        |
+|                                  | Config must reference: `${env:OTEL_MEMORY_LIMIT_MIB}`                                                                                       |
+|                                  | (ignored in supervisor mode)                                                                                                                |
+| `--enable-profiling`             | Also run the eBPF profiler container (Linux only). See [eBPF Profiling](#ebpf-profiling-opt-in)                                             |
 | `--profiler-version <version>`   | eBPF profiler image tag (default: `otel-supervised-ebpf-profiler/CURRENT_COLLECTOR_VERSION`, or `CURRENT_IMAGE_VERSION` in supervisor mode) |
-| `-f, --foreground`               | Run in foreground (default: detached)                                                                                              |
-| `--uninstall`                    | Stop and remove the container                                                                                                      |
-| `-h, --help`                     | Show help message                                                                                                                  |
+| `-f, --foreground`               | Run in foreground (default: detached)                                                                                                       |
+| `--uninstall`                    | Stop and remove the container                                                                                                               |
+| `-h, --help`                     | Show help message                                                                                                                           |
 
 ## Container Images
 
-| Mode                | Image                                                                                         |
-|---------------------|-----------------------------------------------------------------------------------------------|
-| Local Configuration | `otel/opentelemetry-collector-contrib`                                                        |
-| Supervisor          | `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-collector` (same as Helm/K8s) |
-| eBPF profiler, local configuration | `otel/opentelemetry-collector-ebpf-profiler`                                   |
-| eBPF profiler, Supervisor          | `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-ebpf-profiler` |
+| Mode                               | Image                                                                                         |
+|------------------------------------|-----------------------------------------------------------------------------------------------|
+| Local Configuration                | `otel/opentelemetry-collector-contrib`                                                        |
+| Supervisor                         | `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-collector` (same as Helm/K8s) |
+| eBPF profiler, local configuration | `otel/opentelemetry-collector-ebpf-profiler`                                                  |
+| eBPF profiler, Supervisor          | `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-ebpf-profiler`                |
 
 Supervisor image tags follow [`otel-supervised-collector/CURRENT_IMAGE_VERSION`](https://github.com/coralogix/telemetry-shippers/blob/master/otel-supervised-collector/CURRENT_IMAGE_VERSION), not the Helm chart `appVersion`.
 
