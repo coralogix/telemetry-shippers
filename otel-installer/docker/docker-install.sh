@@ -854,6 +854,7 @@ run_profiler() {
         --privileged
         --pid host
         --network host
+        --uts host
         --user 0
         -e "CORALOGIX_PRIVATE_KEY=${CORALOGIX_PRIVATE_KEY}"
         -e "OTEL_MEMORY_LIMIT_MIB=${MEMORY_LIMIT_MIB}"

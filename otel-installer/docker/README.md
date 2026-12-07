@@ -60,7 +60,7 @@ CORALOGIX_PRIVATE_KEY="<your-private-key>" \
 
 The profiler works like the eBPF profiler in the Kubernetes integration:
 
-- It runs as a second container, `coralogix-ebpf-profiler`, with `--privileged`, `--pid host` and `--network host`, which eBPF needs to see all processes.
+- It runs as a second container, `coralogix-ebpf-profiler`, with `--privileged`, `--pid host`, `--network host` and `--uts host`. eBPF needs these to see all processes, and the host network and hostname give the real host name and EC2 metadata.
 - It adds host resource attributes (host name, `host.id`, cloud metadata on EC2) and sends profiles over OTLP to the collector on `localhost:${OTLP_GRPC_PORT}`.
 - The collector exports the profiles to Coralogix. The installer starts the collector with `--feature-gates=service.profilesSupport`.
 - In Supervisor mode, the profiler uses the supervised image and connects to Fleet Management as agent type `ebpf-profiler`. Its Supervisor state stays in the `coralogix-ebpf-profiler-supervisor-data` Docker volume, so reinstalls keep the same agent in Fleet Management. The base collector config also gets an `otlp` receiver, a `coralogix` exporter (application `docker`, subsystem `ebpf-profiler`) and a `profiles` pipeline, so profiles flow before Fleet Management sends a configuration. The profiler container sets `K8S_NODE_IP=127.0.0.1`, so profiler configurations written for Kubernetes send to the local collector.
@@ -114,7 +114,7 @@ On a host without Docker, run the collector with the [standalone installer](../s
    TARBALL="otelcol-ebpf-profiler_${VERSION}_linux_amd64.tar.gz"
    curl -fsSLO "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${VERSION}/${TARBALL}"
    curl -fsSLO "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${VERSION}/${TARBALL}.sha256"
-   sha256sum -c "${TARBALL}.sha256"
+   echo "$(cut -d' ' -f1 "${TARBALL}.sha256")  ${TARBALL}" | sha256sum -c
    tar -xzf "$TARBALL" otelcol-ebpf-profiler
    sudo install -m 0755 otelcol-ebpf-profiler /usr/local/bin/otelcol-ebpf-profiler
    ```
