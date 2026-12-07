@@ -1017,6 +1017,9 @@ Remove the 'opamp' extension from your config file: $SUPERVISOR_BASE_CONFIG_PATH
 
     if [ "$ENABLE_PROFILING" = true ]; then
         run_profiler
+    elif docker inspect "${PROFILER_CONTAINER_NAME}" >/dev/null 2>&1; then
+        log "Profiling disabled, removing existing profiler container: ${PROFILER_CONTAINER_NAME}"
+        docker rm -f "${PROFILER_CONTAINER_NAME}" >/dev/null
     fi
 
     if [ "$SUPERVISOR_MODE" = true ]; then
