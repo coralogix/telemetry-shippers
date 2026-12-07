@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.21.0 - 2026-12-06
+
+- [chore] Bump Collector and Supervisor to version 0.166.0.
+
 ## v0.20.0 - 2026-11-16
 
 - [fix] Bump Supervisor to 0.165.1 to apply package and configuration updates together and preserve the previous configuration if an upgrade fails.
