@@ -61,9 +61,10 @@ CORALOGIX_PRIVATE_KEY="<your-private-key>" \
 The profiler works like the eBPF profiler in the Kubernetes integration:
 
 - It runs as a second container, `coralogix-ebpf-profiler`, with `--privileged`, `--pid host`, `--network host` and `--uts host`. eBPF needs these to see all processes, and the host network and hostname give the real host name and EC2 metadata.
+- It serves its internal metrics on `localhost:8889`, so it does not clash with a collector on the host using the default 8888.
 - It adds host resource attributes (host name, `host.id`, cloud metadata on EC2) and sends profiles over OTLP to the collector on `localhost:${OTLP_GRPC_PORT}`.
 - The collector exports the profiles to Coralogix. The installer starts the collector with `--feature-gates=service.profilesSupport`, and keeps it whenever the collector config has a `profiles` pipeline, even without `--enable-profiling`.
-- In Supervisor mode, the profiler uses the supervised image and connects to Fleet Management as agent type `ebpf-profiler`. Its Supervisor state stays in the `coralogix-ebpf-profiler-supervisor-data` Docker volume, so reinstalls keep the same agent in Fleet Management. The base collector config also gets an `otlp` receiver, a `coralogix` exporter (application `docker`, subsystem `ebpf-profiler`) and a `profiles` pipeline, so profiles flow before Fleet Management sends a configuration. The profiler container sets `K8S_NODE_IP=127.0.0.1`, so profiler configurations written for Kubernetes send to the local collector.
+- In Supervisor mode, the profiler uses the supervised image and connects to Fleet Management as agent type `ebpf-profiler`. Its Supervisor state stays in the `coralogix-ebpf-profiler-supervisor-data` Docker volume, so reinstalls keep the same agent in Fleet Management. The base collector config also gets an `otlp` receiver, a `coralogix` exporter (application `docker`, subsystem `ebpf-profiler`) and a `profiles` pipeline, so profiles flow before Fleet Management sends a configuration. Profiler configurations written for Kubernetes do not work as-is: they use `MY_POD_IP` and a `health_check` on port 13133, which the collector already uses. Base a Fleet Management configuration on the installer's profiler config instead.
 
 Requirements:
 

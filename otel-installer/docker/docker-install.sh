@@ -832,6 +832,14 @@ exporters:
       insecure: true
 
 service:
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: localhost
+                port: 8889
   pipelines:
     profiles:
       receivers: [profiling]
@@ -875,7 +883,6 @@ run_profiler() {
         get_supervisor_config "${CORALOGIX_DOMAIN}" /otelcol-ebpf-profiler false ebpf-profiler "$PROFILES_FEATURE_GATE" > "${CONFIG_HOST_DIR}/profiler-supervisor.yaml"
         log "Profiler supervisor config at: ${CONFIG_HOST_DIR}/profiler-supervisor.yaml"
         docker_args+=(
-            -e "K8S_NODE_IP=127.0.0.1"
             -v "${CONFIG_HOST_DIR}/profiler-supervisor.yaml:${CONFIG_CONTAINER_DIR}/supervisor.yaml:ro"
             -v "${PROFILER_CONTAINER_NAME}-supervisor-data:${CONFIG_CONTAINER_DIR}/supervisor-data"
         )
