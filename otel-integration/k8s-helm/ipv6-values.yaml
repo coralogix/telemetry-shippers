@@ -14,6 +14,14 @@ opentelemetry-cluster-collector:
       health_check:
         endpoint: "[${env:MY_POD_IP}]:13133"
 
+# Only takes effect when the gateway is enabled (opentelemetry-gateway.enabled=true).
+opentelemetry-gateway:
+  networkMode: ipv6
+  config:
+    extensions:
+      health_check:
+        endpoint: "[${env:MY_POD_IP}]:13133"
+
 coralogix-ebpf-profiler:
   k8s_watcher:
     http:

@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.396 / 2026-12-08
+
+- [Fix] `ipv6-values.yaml`: set `networkMode: ipv6` and a bracketed health check endpoint for `opentelemetry-gateway`, so the gateway starts on IPv6-only clusters when it is enabled.
+
 ### v0.0.395 / 2026-12-04
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.143.14
