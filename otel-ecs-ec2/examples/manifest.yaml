@@ -6,10 +6,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.14
+    helm.sh/chart: opentelemetry-agent-0.144.0
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.165.0"
+    app.kubernetes.io/version: "0.166.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: ecs-ec2-integration/charts/opentelemetry-agent/templates/configmap-agent.yaml
@@ -19,10 +19,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.14
+    helm.sh/chart: opentelemetry-agent-0.144.0
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.165.0"
+    app.kubernetes.io/version: "0.166.0"
     app.kubernetes.io/managed-by: Helm
 data:
   relay: |
@@ -166,14 +166,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.80
         metrics:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.80
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.80
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -193,13 +193,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.80
       coralogix/resource_catalog:
         application_name: resource
         domain: eu1.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.78
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.80
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -225,7 +225,7 @@ data:
             cx.agent.type: agent
             cx.cluster.name: ''
             cx.provider.name: aws
-            helm.chart.opentelemetry-agent.version: 0.143.14
+            helm.chart.opentelemetry-agent.version: 0.144.0
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -855,10 +855,10 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.143.14
+    helm.sh/chart: opentelemetry-agent-0.144.0
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
-    app.kubernetes.io/version: "0.165.0"
+    app.kubernetes.io/version: "0.166.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   selector:
@@ -871,7 +871,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: b37b321a190cf3ee83508d9dc8f44b2527d60d523749c6a043c36e9206b7cc4b
+        checksum/config: f68b88daef58d18e8230309af58a12c9d4dfb76664cd723382269575540df31d
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: ecs-ec2-example

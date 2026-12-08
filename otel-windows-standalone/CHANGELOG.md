@@ -2,6 +2,13 @@
 
 ## otel-windows-standalone
 
+### v0.0.83 / 2026-12-08
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.144.0
+
+#### Changes from opentelemetry-collector 0.144.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.166.0.
+
 ### v0.0.82 / 2026-12-04
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.143.14
