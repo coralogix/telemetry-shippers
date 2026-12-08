@@ -1,5 +1,9 @@
 # Changelog
 
+### v0.0.80 / 2026-12-08
+
+- [Change] Bump Coralogix OTEL collector image to `coralogixrepo/coralogix-otel-collector:v0.5.19-signtest` (aligned in Helm values, example manifests, Terraform `image_version` default, and Makefile `CDOT_IMAGE` default).
+
 ### v0.0.79 / 2026-12-07
 
 - [Change] Bump Coralogix OTEL collector image to `coralogixrepo/coralogix-otel-collector:v0.5.19` (aligned in Helm values, example manifests, Terraform `image_version` default, and Makefile `CDOT_IMAGE` default).

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.21.2 - 2026-12-08
+
+- [change] Bump CDOT version to 0.5.19-signtest
+
 ## v0.21.1 - 2026-12-07
 
 - [change] Bump CDOT version to 0.5.19
