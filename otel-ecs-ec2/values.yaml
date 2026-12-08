@@ -5,7 +5,7 @@ global:
   defaultSubsystemName: "integration"
   logLevel: "info"
   collectionInterval: "30s"
-  version: "0.0.78"
+  version: "0.0.80"
   deploymentEnvironmentName: ""
 
 opentelemetry-agent:
