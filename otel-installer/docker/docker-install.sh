@@ -597,7 +597,7 @@ run_regular_mode() {
     docker rm -f "${CONTAINER_NAME}" 2>/dev/null || true
     
     local collector_args=()
-    if [ "$ENABLE_PROFILING" = true ]; then
+    if [ "$ENABLE_PROFILING" = true ] || config_has_profiles_pipeline "${CONFIG_HOST_DIR}/config.yaml"; then
         collector_args=(--config "${CONFIG_CONTAINER_DIR}/config.yaml" "$PROFILES_FEATURE_GATE")
     fi
 
@@ -725,14 +725,6 @@ run_supervisor_mode() {
     # Create persistent config directory
     mkdir -p "$CONFIG_HOST_DIR"
     
-    # Create supervisor config
-    local collector_feature_gate=""
-    if [ "$ENABLE_PROFILING" = true ]; then
-        collector_feature_gate="$PROFILES_FEATURE_GATE"
-    fi
-    get_supervisor_config "${CORALOGIX_DOMAIN}" "$collector_path" "$accepts_packages" docker "$collector_feature_gate" > "${CONFIG_HOST_DIR}/supervisor.yaml"
-    log "Supervisor config at: ${CONFIG_HOST_DIR}/supervisor.yaml"
-    
     # Create collector config
     if [ -n "$SUPERVISOR_BASE_CONFIG_PATH" ]; then
         cp "$SUPERVISOR_BASE_CONFIG_PATH" "${CONFIG_HOST_DIR}/config.yaml"
@@ -742,6 +734,14 @@ run_supervisor_mode() {
         log "Using default base config"
     fi
     log "Collector config at: ${CONFIG_HOST_DIR}/config.yaml"
+    
+    # Create supervisor config
+    local collector_feature_gate=""
+    if [ "$ENABLE_PROFILING" = true ] || config_has_profiles_pipeline "${CONFIG_HOST_DIR}/config.yaml"; then
+        collector_feature_gate="$PROFILES_FEATURE_GATE"
+    fi
+    get_supervisor_config "${CORALOGIX_DOMAIN}" "$collector_path" "$accepts_packages" docker "$collector_feature_gate" > "${CONFIG_HOST_DIR}/supervisor.yaml"
+    log "Supervisor config at: ${CONFIG_HOST_DIR}/supervisor.yaml"
     
     log "Starting supervisor container..."
     
@@ -792,10 +792,14 @@ check_profiling_host() {
     fi
 }
 
+config_has_profiles_pipeline() {
+    [ -f "$1" ] && grep -qE '^[[:space:]]*profiles:' "$1"
+}
+
 warn_missing_profiles_pipeline() {
     local config_file="$1"
 
-    if [ -f "$config_file" ] && ! grep -qE '^[[:space:]]*profiles:' "$config_file"; then
+    if [ -f "$config_file" ] && ! config_has_profiles_pipeline "$config_file"; then
         warn "--enable-profiling is set but the config has no profiles pipeline."
         warn "Add a profiles pipeline with the otlp receiver, or the collector will drop the profiles."
     fi

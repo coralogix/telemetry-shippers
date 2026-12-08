@@ -62,7 +62,7 @@ The profiler works like the eBPF profiler in the Kubernetes integration:
 
 - It runs as a second container, `coralogix-ebpf-profiler`, with `--privileged`, `--pid host`, `--network host` and `--uts host`. eBPF needs these to see all processes, and the host network and hostname give the real host name and EC2 metadata.
 - It adds host resource attributes (host name, `host.id`, cloud metadata on EC2) and sends profiles over OTLP to the collector on `localhost:${OTLP_GRPC_PORT}`.
-- The collector exports the profiles to Coralogix. The installer starts the collector with `--feature-gates=service.profilesSupport`.
+- The collector exports the profiles to Coralogix. The installer starts the collector with `--feature-gates=service.profilesSupport`, and keeps it whenever the collector config has a `profiles` pipeline, even without `--enable-profiling`.
 - In Supervisor mode, the profiler uses the supervised image and connects to Fleet Management as agent type `ebpf-profiler`. Its Supervisor state stays in the `coralogix-ebpf-profiler-supervisor-data` Docker volume, so reinstalls keep the same agent in Fleet Management. The base collector config also gets an `otlp` receiver, a `coralogix` exporter (application `docker`, subsystem `ebpf-profiler`) and a `profiles` pipeline, so profiles flow before Fleet Management sends a configuration. The profiler container sets `K8S_NODE_IP=127.0.0.1`, so profiler configurations written for Kubernetes send to the local collector.
 
 Requirements:
@@ -97,17 +97,23 @@ To set the environment shown in the Profiles catalog, add a `deployment.environm
 
 On a host without Docker, run the collector with the [standalone installer](../standalone/README.md) and the profiler as a systemd service next to it.
 
-1. Install the collector with a config that has the `profiles` pipeline shown above, then enable profiles support:
+1. Install the collector with a config it can start with, such as the installer's default config.
+
+2. Enable profiles support. The packaged service reads `OTELCOL_OPTIONS` from `/etc/otelcol-contrib/otelcol-contrib.conf`, which takes precedence over `Environment=` in drop-ins, so add the feature gate there and keep the existing options:
 
    ```bash
-   sudo tee /etc/systemd/system/otelcol-contrib.service.d/profiles.conf >/dev/null <<'EOF'
-   [Service]
-   Environment="OTELCOL_OPTIONS=--config /etc/otelcol-contrib/config.yaml --feature-gates=service.profilesSupport"
-   EOF
-   sudo systemctl daemon-reload && sudo systemctl restart otelcol-contrib
+   sudo sed -i '/^OTELCOL_OPTIONS=/{/service.profilesSupport/!s/"$/ --feature-gates=service.profilesSupport"/}' /etc/otelcol-contrib/otelcol-contrib.conf
+   grep '^OTELCOL_OPTIONS=' /etc/otelcol-contrib/otelcol-contrib.conf
    ```
 
-2. Download the profiler and verify its checksum. Use `arm64` instead of `amd64` on arm64 hosts:
+3. Add the `profiles` pipeline shown above to `/etc/otelcol-contrib/config.yaml`, then restart the collector and check that it stays active:
+
+   ```bash
+   sudo systemctl restart otelcol-contrib
+   sleep 5 && systemctl is-active otelcol-contrib
+   ```
+
+4. Download the profiler and verify its checksum. Use `arm64` instead of `amd64` on arm64 hosts:
 
    ```bash
    VERSION=0.165.0
@@ -119,7 +125,7 @@ On a host without Docker, run the collector with the [standalone installer](../s
    sudo install -m 0755 otelcol-ebpf-profiler /usr/local/bin/otelcol-ebpf-profiler
    ```
 
-3. Save the profiler config as `/etc/otelcol-ebpf-profiler/config.yaml`:
+5. Save the profiler config as `/etc/otelcol-ebpf-profiler/config.yaml`. It serves its internal metrics on port 8889, because the collector already uses 8888:
 
    ```yaml
    receivers:
@@ -147,6 +153,14 @@ On a host without Docker, run the collector with the [standalone installer](../s
          insecure: true
 
    service:
+     telemetry:
+       metrics:
+         readers:
+           - pull:
+               exporter:
+                 prometheus:
+                   host: localhost
+                   port: 8889
      pipelines:
        profiles:
          receivers: [profiling]
@@ -154,7 +168,7 @@ On a host without Docker, run the collector with the [standalone installer](../s
          exporters: [otlp_grpc/collector]
    ```
 
-4. Create and start the service:
+6. Create and start the service:
 
    ```bash
    sudo tee /etc/systemd/system/otelcol-ebpf-profiler.service >/dev/null <<'EOF'

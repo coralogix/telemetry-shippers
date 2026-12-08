@@ -544,7 +544,15 @@ jobs:
       - name: Reinstall without profiling removes the profiler
         run: |
           CORALOGIX_PRIVATE_KEY="${CORALOGIX_PRIVATE_KEY}" bash ./otel-installer/docker/docker-install.sh -c /tmp/profiles-config.yaml
-          docker ps | grep coralogix-otel-collector
+          for _ in $(seq 1 30); do
+            if docker logs coralogix-otel-collector 2>&1 | grep -q "Everything is ready"; then
+              break
+            fi
+            sleep 2
+          done
+          docker logs coralogix-otel-collector 2>&1 | grep -q "Everything is ready"
+          sleep 5
+          test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' coralogix-otel-collector)" = "true 0"
           ! docker ps -a | grep coralogix-ebpf-profiler
 
       - name: Uninstall
