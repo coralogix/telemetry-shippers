@@ -241,7 +241,9 @@ CORALOGIX_DOMAIN="<your-domain>" CORALOGIX_PRIVATE_KEY="<your-private-key>" \
 | Installation Summary | `/etc/otelcol-contrib/INSTALLATION_SUMMARY.txt` |
 | Service              | `otelcol-contrib.service` (systemd)             |
 | Logs                 | `journalctl -u otelcol-contrib`                 |
-| Profiler (optional)  | `/usr/local/bin/otelcol-ebpf-profiler`, `/etc/otelcol-contrib/profiler-config.yaml`, `coralogix-ebpf-profiler.service` |
+| Profiler Binary      | `/usr/local/bin/otelcol-ebpf-profiler`          |
+| Profiler Config      | `/etc/otelcol-contrib/profiler-config.yaml`     |
+| Profiler Service     | `coralogix-ebpf-profiler.service` (systemd)     |
 
 ### Supervisor Mode
 
