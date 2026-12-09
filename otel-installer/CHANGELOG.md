@@ -4,6 +4,12 @@ All notable changes to the OTel Installer scripts will be documented in this fil
 
 ## [Unreleased]
 
+### Added
+- Linux installer accepts `--enable-profiling` to also install the eBPF profiler as a systemd service (`coralogix-ebpf-profiler`) next to the collector, in local configuration mode. The collector gets the profiles feature gate through `/etc/otelcol-contrib/collector-options.env`, also when its config has a `profiles` pipeline without `--enable-profiling`. `--profiler-version` sets the profiler version. `--uninstall` removes the profiler.
+
+### Changed
+- The Docker profiler config also enables the `gcp` and `azure` resource detectors.
+
 ## [0.2.7] - 2026-12-08
 
 ### Added

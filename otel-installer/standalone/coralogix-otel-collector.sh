@@ -28,6 +28,9 @@
 #                                  (Linux only)
 #   --supervisor-version <ver>    Supervisor version (supervisor mode only, default: same as --version)
 #   --collector-version <ver>     Collector version (supervisor mode only, default: same as --version)
+#   --enable-profiling            Also install the eBPF profiler as a systemd service (Linux only,
+#                                  regular mode only). The config needs a profiles pipeline.
+#   --profiler-version <ver>      eBPF profiler version (default: otel-supervised-ebpf-profiler/CURRENT_COLLECTOR_VERSION)
 #   --uninstall                   Uninstall the collector (use --purge to remove all data)
 #   --purge                       Remove all data when uninstalling (configuration, state, and logs)
 #   -h, --help                    Show this help message
@@ -56,6 +59,15 @@ SUPERVISOR_CAPABILITIES_FILE="/etc/systemd/system/opampsupervisor.service.d/coll
 CONFIG_DIR="/etc/otelcol-contrib"
 CONFIG_FILE="${CONFIG_DIR}/config.yaml"
 LOG_DIR="/var/log/otel-collector"
+
+PROFILER_SERVICE_NAME="coralogix-ebpf-profiler"
+PROFILER_BINARY_PATH="/usr/local/bin/otelcol-ebpf-profiler"
+PROFILER_CONFIG_FILE="${CONFIG_DIR}/profiler-config.yaml"
+PROFILER_UNIT_FILE="/etc/systemd/system/${PROFILER_SERVICE_NAME}.service"
+PROFILER_VERSION_URL="https://raw.githubusercontent.com/coralogix/telemetry-shippers/master/otel-supervised-ebpf-profiler/CURRENT_COLLECTOR_VERSION"
+PROFILES_FEATURE_GATE="--feature-gates=service.profilesSupport"
+# Loaded after the package's EnvironmentFile, so its OTELCOL_OPTIONS wins
+COLLECTOR_OPTIONS_ENV_FILE="${CONFIG_DIR}/collector-options.env"
 
 OTEL_COLLECTOR_RELEASES_BASE_URL="https://github.com/open-telemetry/opentelemetry-collector-releases/releases"
 OTEL_SUPERVISOR_RELEASES_BASE_URL="https://github.com/coralogix/opentelemetry-collector-releases/releases"
@@ -88,6 +100,8 @@ USER_SET_LISTEN_INTERFACE=false
 ENABLE_CAPABILITIES=false
 DISABLE_CAPABILITIES_FLAG=false
 DISABLE_PACKAGE_UPGRADES=false
+ENABLE_PROFILING=false
+PROFILER_VERSION=""
 
 if [ "$UID" = "0" ] || [ "$(id -u)" -eq 0 ]; then
     SUDO_CMD=""
@@ -252,6 +266,13 @@ Options:
     --collector-version <ver>     Collector version (supervisor mode only)
                                   (default: same as --version)
     --opamp-attribute <key=value> Add a repeatable Supervisor non-identifying agent attribute
+    --enable-profiling            Also install the eBPF profiler as a systemd service
+                                  (Linux only, not available with -s/--supervisor).
+                                  It profiles all host processes and sends profiles to
+                                  the collector over OTLP (localhost:4317).
+                                  The config needs a profiles pipeline.
+    --profiler-version <ver>      eBPF profiler version
+                                  (default: otel-supervised-ebpf-profiler/CURRENT_COLLECTOR_VERSION)
     --uninstall                   Uninstall the collector
                                   (use --purge to remove all data)
     --purge                       Remove all data when uninstalling
@@ -296,6 +317,9 @@ Examples:
 
     # Install as user-level LaunchAgent on macOS (runs at login, logs to user directory)
     CORALOGIX_MACOS_USER_AGENT=true CORALOGIX_PRIVATE_KEY="your-key" bash -c "$(curl -sSL https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.sh)" -- -c /path/to/config.yaml
+
+    # Install with eBPF profiling (config must include a profiles pipeline)
+    CORALOGIX_PRIVATE_KEY="your-key" bash -c "$(curl -sSL https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.sh)" -- -c /path/to/config.yaml --enable-profiling
 
     # Uninstall (keep config/logs)
     bash coralogix-otel-collector.sh --uninstall
@@ -1956,6 +1980,7 @@ uninstall_main() {
     case "$os" in
         linux)
             local pkg_type
+            remove_profiler_linux
             stop_service_linux
             pkg_type=$(detect_pkg_type)
             remove_package_linux "$pkg_type"
@@ -1986,6 +2011,146 @@ fi)
 To reinstall, run the installer script again.
 
 EOF
+}
+
+check_profiling_host() {
+    local minimum_kernel kernel
+
+    [ "$(uname -s)" = "Linux" ] || fail "--enable-profiling is supported only on Linux"
+    command -v systemctl >/dev/null 2>&1 || fail "--enable-profiling requires systemd"
+    case "$(uname -m)" in
+        x86_64) minimum_kernel="4.19" ;;
+        aarch64) minimum_kernel="5.5" ;;
+        *) fail "--enable-profiling does not support architecture $(uname -m)" ;;
+    esac
+    kernel=$(uname -r | cut -d- -f1)
+    if ! version_at_least "$kernel" "$minimum_kernel"; then
+        fail "--enable-profiling requires kernel ${minimum_kernel} or newer on $(uname -m), found ${kernel}"
+    fi
+}
+
+config_has_profiles_pipeline() {
+    [ -f "$1" ] && grep -qE '^[[:space:]]*profiles:' "$1"
+}
+
+get_profiler_version() {
+    local version="$PROFILER_VERSION"
+    if [ -z "$version" ]; then
+        version=$(curl -fsSL "$PROFILER_VERSION_URL" 2>/dev/null | tr -d '[:space:]' || echo "")
+    fi
+    [ -n "$version" ] || fail "Unable to fetch the eBPF profiler version. Use --profiler-version to specify."
+    echo "${version#v}"
+}
+
+get_profiler_config() {
+    # Receivers listening on 0.0.0.0 are reachable on localhost
+    local otlp_host="$LISTEN_INTERFACE"
+    [ "$otlp_host" = "0.0.0.0" ] && otlp_host="localhost"
+
+    cat <<EOF
+receivers:
+  profiling:
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  resourcedetection:
+    detectors: [env, system, ec2, gcp, azure]
+    timeout: 2s
+    override: false
+    system:
+      hostname_sources: [os]
+      resource_attributes:
+        host.id:
+          enabled: true
+
+exporters:
+  otlp_grpc/collector:
+    endpoint: ${otlp_host}:4317
+    tls:
+      insecure: true
+
+service:
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: localhost
+                port: 8889
+  pipelines:
+    profiles:
+      receivers: [profiling]
+      processors: [memory_limiter, resourcedetection]
+      exporters: [otlp_grpc/collector]
+EOF
+}
+
+get_profiler_url() {
+    echo "${OTEL_COLLECTOR_RELEASES_BASE_URL}/download/v${PROFILER_VERSION}/otelcol-ebpf-profiler_${PROFILER_VERSION}_linux_${1}.tar.gz"
+}
+
+install_profiler_linux() {
+    local arch="$1"
+    local version="$PROFILER_VERSION" url archive checksum
+
+    url=$(get_profiler_url "$arch")
+    archive=$(basename "$url")
+
+    log "Installing eBPF profiler ${version}..."
+    checksum=$(curl -fsSL "${url}.sha256" 2>/dev/null | awk '{print $1}' || echo "")
+    if [ -n "$checksum" ]; then
+        download "$url" "$archive" "$checksum"
+    else
+        log "Checksum not available - downloading without verification"
+        download "$url" "$archive"
+    fi
+    tar -xzf "$archive" otelcol-ebpf-profiler || fail "Failed to extract $archive"
+    $SUDO_CMD install -m 0755 otelcol-ebpf-profiler "$PROFILER_BINARY_PATH"
+
+    $SUDO_CMD mkdir -p "$CONFIG_DIR"
+    get_profiler_config | $SUDO_CMD tee "$PROFILER_CONFIG_FILE" >/dev/null
+    $SUDO_CMD chmod 644 "$PROFILER_CONFIG_FILE"
+
+    # ponytail: runs as root because eBPF needs CAP_SYS_ADMIN/BPF/PERFMON; narrow to capabilities if required
+    $SUDO_CMD tee "$PROFILER_UNIT_FILE" >/dev/null <<EOF
+[Unit]
+Description=Coralogix OpenTelemetry eBPF Profiler
+After=network-online.target ${SERVICE_NAME}.service
+Wants=network-online.target
+
+[Service]
+ExecStart=${PROFILER_BINARY_PATH} --config ${PROFILER_CONFIG_FILE} ${PROFILES_FEATURE_GATE}
+User=root
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    $SUDO_CMD systemctl daemon-reload
+    $SUDO_CMD systemctl enable "${PROFILER_SERVICE_NAME}.service"
+    $SUDO_CMD systemctl restart "${PROFILER_SERVICE_NAME}.service"
+
+    sleep 5
+    if ! systemctl is-active --quiet "${PROFILER_SERVICE_NAME}.service"; then
+        $SUDO_CMD journalctl -u "${PROFILER_SERVICE_NAME}" -n 20 --no-pager >&2 || true
+        fail "The eBPF profiler is not running. See: journalctl -u ${PROFILER_SERVICE_NAME}"
+    fi
+    log "eBPF profiler installed: ${PROFILER_SERVICE_NAME}.service"
+}
+
+remove_profiler_linux() {
+    [ -f "$PROFILER_UNIT_FILE" ] || [ -f "$PROFILER_BINARY_PATH" ] || return 0
+    log "Removing eBPF profiler..."
+    $SUDO_CMD systemctl stop "${PROFILER_SERVICE_NAME}.service" 2>/dev/null || true
+    $SUDO_CMD systemctl disable "${PROFILER_SERVICE_NAME}.service" 2>/dev/null || true
+    $SUDO_CMD rm -f "$PROFILER_UNIT_FILE" "$PROFILER_BINARY_PATH"
+    $SUDO_CMD systemctl daemon-reload 2>/dev/null || true
 }
 
 parse_args() {
@@ -2050,6 +2215,15 @@ parse_args() {
             --opamp-attribute)
                 [ $# -ge 2 ] || fail "--opamp-attribute requires KEY=VALUE"
                 add_opamp_attribute "$2"
+                shift 2
+                ;;
+            --enable-profiling)
+                ENABLE_PROFILING=true
+                shift
+                ;;
+            --profiler-version)
+                [ $# -ge 2 ] || fail "--profiler-version requires a version"
+                PROFILER_VERSION="$2"
                 shift 2
                 ;;
             --uninstall)
@@ -2164,6 +2338,17 @@ main() {
     
     if [ -n "$CUSTOM_CONFIG_PATH" ] && [ ! -f "$CUSTOM_CONFIG_PATH" ]; then
         fail "Config file not found: $CUSTOM_CONFIG_PATH"
+    fi
+
+    if [ "$ENABLE_PROFILING" = true ]; then
+        [ "$SUPERVISOR_MODE" != true ] || fail "--enable-profiling is not yet supported with --supervisor"
+        check_profiling_host
+        # Resolve and check the profiler release before installing anything
+        PROFILER_VERSION=$(get_profiler_version)
+        curl -fsIL -o /dev/null "$(get_profiler_url "$arch")" \
+            || fail "eBPF profiler ${PROFILER_VERSION} not found for linux/${arch}. Check --profiler-version."
+    elif [ -n "$PROFILER_VERSION" ]; then
+        fail "--profiler-version can only be used with --enable-profiling"
     fi
     
     if [ -n "$SUPERVISOR_BASE_CONFIG_PATH" ]; then
@@ -2418,6 +2603,20 @@ Environment=\"CORALOGIX_DOMAIN=${CORALOGIX_DOMAIN}\""
             # Load discovery credentials file (optional - won't fail if missing)
             env_lines="${env_lines}
 EnvironmentFile=-${CONFIG_DIR}/discovery.env"
+
+            # The package's EnvironmentFile sets OTELCOL_OPTIONS and overrides Environment=,
+            # so extra collector flags go in an EnvironmentFile loaded after it.
+            if [ "$ENABLE_PROFILING" = true ] || config_has_profiles_pipeline "$CONFIG_FILE"; then
+                if [ "$ENABLE_PROFILING" = true ] && ! config_has_profiles_pipeline "$CONFIG_FILE"; then
+                    warn "--enable-profiling is set but the config has no profiles pipeline."
+                    warn "Add a profiles pipeline with the otlp receiver, or the collector will drop the profiles."
+                fi
+                echo "OTELCOL_OPTIONS=\"--config ${CONFIG_FILE} ${PROFILES_FEATURE_GATE}\"" | $SUDO_CMD tee "$COLLECTOR_OPTIONS_ENV_FILE" >/dev/null
+            else
+                $SUDO_CMD rm -f "$COLLECTOR_OPTIONS_ENV_FILE"
+            fi
+            env_lines="${env_lines}
+EnvironmentFile=-${COLLECTOR_OPTIONS_ENV_FILE}"
             
             $SUDO_CMD tee "/etc/systemd/system/${SERVICE_NAME}.service.d/override.conf" >/dev/null <<EOF
 [Service]
@@ -2428,6 +2627,10 @@ EOF
             $SUDO_CMD systemctl enable "${SERVICE_NAME}.service"
             log "Starting service..."
             $SUDO_CMD systemctl restart "${SERVICE_NAME}.service"
+
+            if [ "$ENABLE_PROFILING" = true ]; then
+                install_profiler_linux "$arch"
+            fi
             ;;
         darwin)
             if [ "$MACOS_INSTALL_TYPE" = "agent" ]; then
@@ -2487,6 +2690,10 @@ Useful commands:
   Restart:       systemctl restart ${SERVICE_NAME}
   Stop:          systemctl stop ${SERVICE_NAME}
   Start:         systemctl start ${SERVICE_NAME}
+$(if [ "$ENABLE_PROFILING" = true ]; then
+    echo "  Profiler:      systemctl status ${PROFILER_SERVICE_NAME}"
+    echo "  Profiler logs: journalctl -u ${PROFILER_SERVICE_NAME} -f"
+fi)
 
 Installation summary saved to: ${summary_file}
 View it later with: cat ${summary_file}

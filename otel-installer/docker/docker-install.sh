@@ -816,7 +816,7 @@ processors:
     limit_percentage: 80
     spike_limit_percentage: 25
   resourcedetection:
-    detectors: [env, system, ec2]
+    detectors: [env, system, ec2, gcp, azure]
     timeout: 2s
     override: false
     system:
