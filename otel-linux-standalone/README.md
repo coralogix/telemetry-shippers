@@ -40,7 +40,7 @@ make deploy SSH_PUBLIC_KEY_PATH=~/.ssh/another-key.pub SSH_PRIVATE_KEY_PATH=~/.s
 
 ### eBPF profiling
 
-`presets.profilesCollection` (disabled by default) adds a `profiles` pipeline that receives profiles over OTLP and exports them to Coralogix, with the same resource detection as the other pipelines. Install the profiler with the [standalone installer](../otel-installer/standalone/README.md#ebpf-profiling) and `--enable-profiling`, which also adds the `--feature-gates=service.profilesSupport` flag the collector needs.
+`presets.profilesCollection` (disabled by default) adds a `profiles` pipeline that receives profiles over OTLP and exports them to Coralogix, with the same resource detection as the other pipelines. Install the profiler with the [standalone installer](../otel-installer/standalone/README.md#ebpf-profiling) 0.2.8 or later and `--enable-profiling`, which also adds the `--feature-gates=service.profilesSupport` flag the collector needs.
 
 ```bash
 helm template eco-system-linux . --set opentelemetry-agent.presets.profilesCollection.enabled=true
