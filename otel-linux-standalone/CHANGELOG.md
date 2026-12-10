@@ -2,6 +2,10 @@
 
 ## otel-linux-standalone
 
+### v0.0.84 / 2026-12-10
+
+- [Feat] Add the `profilesCollection` preset, disabled by default, to receive eBPF profiles over OTLP and export them to Coralogix. Enable it together with the installer's `--enable-profiling` flag. `profilesK8sAttributes` is disabled, since hosts have no Kubernetes API.
+
 ### v0.0.83 / 2026-12-08
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.0

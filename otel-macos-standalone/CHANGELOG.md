@@ -2,6 +2,10 @@
 
 ## otel-macos-standalone
 
+### v0.0.84 / 2026-12-10
+
+- [Chore] Align the chart version with otel-linux-standalone. No functional changes.
+
 ### v0.0.83 / 2026-12-08
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.0
