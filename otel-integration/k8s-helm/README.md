@@ -1645,7 +1645,7 @@ The OpenTelemetry eBPF Profiler Collector runs the [otelcol-ebpf-profiler distri
 
 The `ebpfProfiler` preset is intended for the eBPF profiler distribution. Use the `otlpExporter` preset to forward profiles to the node-local `opentelemetry-agent` over OTLP. Enable `profilesCollection` on the agent to receive profiles and `profilesK8sAttributes` to enrich them with Kubernetes metadata and map `service.name`. Profiles are exported to Coralogix through the regular Coralogix exporter. To expose profiler metrics for scraping, enable `collectorMetrics` with `disablePrometheusReceiver: true` and rely on annotation-based discovery from the cluster-collector.
 
-The legacy `coralogix-ebpf-profiler` chart configuration is still available for compatibility. See `k8s-helm/values-ebpf-profiler.yaml` for the legacy setup.
+The legacy `coralogix-ebpf-profiler` subchart is deprecated and will be removed in a future release: profiler 0.0.16 cannot export to the bundled collector, which rejects its profiles with `proto: wrong wireType = 2 for field LinkIndex`. Enabling it now fails the install. Use `opentelemetry-ebpf-profiler` instead; see `k8s-helm/values-ebpf-profiler.yaml` for a minimal setup.
 
 Example configuration (only overrides; default values from `k8s-helm/values.yaml` are omitted):
 

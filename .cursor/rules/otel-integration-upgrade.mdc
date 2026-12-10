@@ -40,7 +40,7 @@ Update ALL opentelemetry-collector dependencies in [otel-integration/k8s-helm/Ch
 The chart has these key dependencies:
 - **opentelemetry-collector**: Main collector charts (5 variants)
 - **coralogix-ebpf-agent**: eBPF agent for enhanced monitoring
-- **coralogix-ebpf-profiler**: eBPF profiler for performance analysis
+- **opentelemetry-ebpf-profiler**: eBPF profiler for performance analysis (the legacy `coralogix-ebpf-profiler` is deprecated)
 
 ## Important Files
 - [otel-integration/k8s-helm/Chart.yaml](mdc:otel-integration/k8s-helm/Chart.yaml): Main chart definition

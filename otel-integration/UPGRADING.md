@@ -8,6 +8,38 @@ When upgrading to new collector version please check OpenTelemetry collector rel
 - https://github.com/open-telemetry/opentelemetry-collector/releases
 - https://github.com/open-telemetry/opentelemetry-collector-contrib/releases
 
+## v0.0.396 to v0.0.397
+
+The legacy `coralogix-ebpf-profiler` subchart is deprecated and will be removed in a future release. Profiler 0.0.16 could not deliver profiles to the bundled collector anyway (`proto: wrong wireType = 2 for field LinkIndex`). If it is enabled in your release, `helm upgrade` now fails until you switch to `opentelemetry-ebpf-profiler`:
+
+```yaml
+coralogix-ebpf-profiler:
+  enabled: false
+
+opentelemetry-ebpf-profiler:
+  enabled: true
+
+opentelemetry-agent:
+  enabled: true
+  presets:
+    profilesCollection:
+      enabled: true
+    profilesK8sAttributes:
+      enabled: true
+```
+
+The new profiler exports OTLP gRPC to the node-local agent at `${env:K8S_NODE_IP}:4317`, so the agent must be enabled. If you send profiles to your own collector instead, keep the agent disabled and set the endpoint:
+
+```yaml
+opentelemetry-ebpf-profiler:
+  enabled: true
+  presets:
+    otlpExporter:
+      endpoint: "<your-collector>:4317"
+```
+
+Any custom values under `coralogix-ebpf-profiler` are ignored and can be removed.
+
 ## v0.0.389 to v0.0.390
 
 ### Migrate from the batch preset
