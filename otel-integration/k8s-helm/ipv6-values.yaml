@@ -14,17 +14,6 @@ opentelemetry-cluster-collector:
       health_check:
         endpoint: "[${env:MY_POD_IP}]:13133"
 
-coralogix-ebpf-profiler:
-  k8s_watcher:
-    http:
-      host: "[::]"
-  profiling:
-    profiling_otel_agent:
-      otel:
-        exporter:
-        # configure the opentelemetry collector endpoint here
-          endpoint: "[$(HOST_IP)]:4317"
-
 opentelemetry-ebpf-profiler:
   networkMode: ipv6
   presets:

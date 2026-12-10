@@ -5,7 +5,7 @@ global:
   defaultSubsystemName: "integration"
   logLevel: "info"
   collectionInterval: "30s"
-  version: "0.0.396"
+  version: "0.0.397"
   deploymentEnvironmentName: ""
 
   extensions:
@@ -993,6 +993,8 @@ opentelemetry-receiver:
     otlp-http:
       enabled: false
 
+# Deprecated, will be removed in a future release: the bundled collector rejects its profile exports,
+# and enabling it fails the install. Use `opentelemetry-ebpf-profiler` below. See UPGRADING.md (v0.0.396 to v0.0.397).
 coralogix-ebpf-profiler:
   enabled: false
   profiling:

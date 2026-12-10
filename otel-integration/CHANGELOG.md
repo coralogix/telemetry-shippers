@@ -2,6 +2,11 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.397 / 2026-12-10
+
+- [Breaking] Deprecate the legacy `coralogix-ebpf-profiler` subchart; it will be removed in a future release. Profiler 0.0.16 cannot export to the bundled collector, which rejects its profiles with `proto: wrong wireType = 2 for field LinkIndex`. Enabling it now fails the install with migration steps to `opentelemetry-ebpf-profiler` (see UPGRADING.md).
+- [Change] `values-ebpf-profiler.yaml` now enables `opentelemetry-ebpf-profiler` instead of the legacy profiler, and `ipv6-values.yaml` drops the legacy profiler overrides.
+
 ### v0.0.396 / 2026-12-08
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.0
