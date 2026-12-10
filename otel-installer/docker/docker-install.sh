@@ -793,7 +793,8 @@ check_profiling_host() {
 }
 
 config_has_profiles_pipeline() {
-    [ -f "$1" ] && grep -qE '^[[:space:]]*profiles:' "$1"
+    # Matches the bare `profiles` pipeline and named ones such as `profiles/host`
+    [ -f "$1" ] && grep -qE '^[[:space:]]*profiles(/[^:[:space:]]+)?:' "$1"
 }
 
 warn_missing_profiles_pipeline() {

@@ -68,6 +68,7 @@ PROFILER_VERSION_URL="https://raw.githubusercontent.com/coralogix/telemetry-ship
 PROFILES_FEATURE_GATE="--feature-gates=service.profilesSupport"
 # Loaded after the package's EnvironmentFile, so its OTELCOL_OPTIONS wins
 COLLECTOR_OPTIONS_ENV_FILE="${CONFIG_DIR}/collector-options.env"
+PACKAGE_ENV_FILE="${CONFIG_DIR}/otelcol-contrib.conf"
 
 OTEL_COLLECTOR_RELEASES_BASE_URL="https://github.com/open-telemetry/opentelemetry-collector-releases/releases"
 OTEL_SUPERVISOR_RELEASES_BASE_URL="https://github.com/coralogix/opentelemetry-collector-releases/releases"
@@ -2030,7 +2031,8 @@ check_profiling_host() {
 }
 
 config_has_profiles_pipeline() {
-    [ -f "$1" ] && grep -qE '^[[:space:]]*profiles:' "$1"
+    # Matches the bare `profiles` pipeline and named ones such as `profiles/host`
+    [ -f "$1" ] && grep -qE '^[[:space:]]*profiles(/[^:[:space:]]+)?:' "$1"
 }
 
 get_profiler_version() {
@@ -2611,7 +2613,15 @@ EnvironmentFile=-${CONFIG_DIR}/discovery.env"
                     warn "--enable-profiling is set but the config has no profiles pipeline."
                     warn "Add a profiles pipeline with the otlp receiver, or the collector will drop the profiles."
                 fi
-                echo "OTELCOL_OPTIONS=\"--config ${CONFIG_FILE} ${PROFILES_FEATURE_GATE}\"" | $SUDO_CMD tee "$COLLECTOR_OPTIONS_ENV_FILE" >/dev/null
+                # Keep the options from the package's file, such as other feature gates
+                local collector_options
+                collector_options=$($SUDO_CMD sed -n 's/^OTELCOL_OPTIONS="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$PACKAGE_ENV_FILE" 2>/dev/null | tail -1)
+                [ -n "$collector_options" ] || collector_options="--config ${CONFIG_FILE}"
+                case "$collector_options" in
+                    *service.profilesSupport*) ;;
+                    *) collector_options="${collector_options} ${PROFILES_FEATURE_GATE}" ;;
+                esac
+                echo "OTELCOL_OPTIONS=\"${collector_options}\"" | $SUDO_CMD tee "$COLLECTOR_OPTIONS_ENV_FILE" >/dev/null
             else
                 $SUDO_CMD rm -f "$COLLECTOR_OPTIONS_ENV_FILE"
             fi
