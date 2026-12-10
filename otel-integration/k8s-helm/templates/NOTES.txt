@@ -10,3 +10,8 @@
 {{- if and $ebpf (eq (index $ebpf "enabled") true) }}
 {{ fail "[ERROR] 'coralogix-ebpf-agent' is deprecated. For ebpf instrumentation use 'opentelemetry-ebpf-agent.enabled' instead." }}
 {{ end }}
+
+{{- $legacyProfiler := index .Values "coralogix-ebpf-profiler" }}
+{{- if and $legacyProfiler (eq (toString (index $legacyProfiler "enabled")) "true") }}
+{{ fail "[ERROR] 'coralogix-ebpf-profiler' is deprecated: its profile exports are rejected by the bundled collector. Set 'coralogix-ebpf-profiler.enabled=false' and 'opentelemetry-ebpf-profiler.enabled=true' instead. See UPGRADING.md." }}
+{{ end }}
