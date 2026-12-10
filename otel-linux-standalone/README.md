@@ -38,6 +38,16 @@ make deploy SSH_PUBLIC_KEY_PATH=~/.ssh/another-key.pub SSH_PRIVATE_KEY_PATH=~/.s
   - EC2 resource detection (`resourcedetection/ec2`)
   - host metrics preset with process-level scrapers
 
+### eBPF profiling
+
+`presets.profilesCollection` (disabled by default) adds a `profiles` pipeline that receives profiles over OTLP and exports them to Coralogix, with the same resource detection as the other pipelines. Install the profiler with the [standalone installer](../otel-installer/standalone/README.md#ebpf-profiling) 0.2.8 or later and `--enable-profiling`, which also adds the `--feature-gates=service.profilesSupport` flag the collector needs.
+
+```bash
+helm template eco-system-linux . --set opentelemetry-agent.presets.profilesCollection.enabled=true
+```
+
+When `presets.coralogixExporter.pipelines` lists pipelines explicitly, add `profiles` to it. `presets.profilesK8sAttributes` must stay disabled on hosts.
+
 ## Deployment details
 - Ubuntu Jammy (22.04) EC2 instance in `eu-west-1`
 - Collector installed from the `.deb` package: `v0.165.0`

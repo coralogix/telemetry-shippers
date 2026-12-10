@@ -4,7 +4,7 @@ global:
   defaultSubsystemName: "linux"
   logLevel: "info"
   collectionInterval: "30s"
-  version: "0.0.83"
+  version: "0.0.84"
   # deploymentEnvironmentName: "development"
 
 opentelemetry-agent:
@@ -68,6 +68,15 @@ opentelemetry-agent:
     
     otlpReceiver:
       enabled: true
+
+    # Receives eBPF profiles over OTLP and exports them to Coralogix.
+    # Install the profiler with the installer's --enable-profiling flag; it also adds the
+    # collector flag --feature-gates=service.profilesSupport that profiles need.
+    profilesCollection:
+      enabled: false
+    # Kubernetes-only profile attributes; must stay disabled on hosts.
+    profilesK8sAttributes:
+      enabled: false
     
     # Receives StatsD metrics on UDP port 8125
     statsdReceiver:
