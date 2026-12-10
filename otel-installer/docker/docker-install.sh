@@ -793,7 +793,8 @@ check_profiling_host() {
 }
 
 config_has_profiles_pipeline() {
-    [ -f "$1" ] && grep -qE '^[[:space:]]*profiles:' "$1"
+    # Matches the bare `profiles` pipeline and named ones such as `profiles/host`
+    [ -f "$1" ] && grep -qE '^[[:space:]]*profiles(/[^:[:space:]]+)?:' "$1"
 }
 
 warn_missing_profiles_pipeline() {
@@ -816,7 +817,7 @@ processors:
     limit_percentage: 80
     spike_limit_percentage: 25
   resourcedetection:
-    detectors: [env, system, ec2]
+    detectors: [env, system, ec2, gcp, azure]
     timeout: 2s
     override: false
     system:

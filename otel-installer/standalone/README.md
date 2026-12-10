@@ -150,6 +150,42 @@ CORALOGIX_DOMAIN="<your-domain>" CORALOGIX_PRIVATE_KEY="<your-private-key>" \
 
 > **Security Note:** Capabilities are granted only to the collector binary using Linux capabilities, avoiding the need to run as root. This is a secure, opt-in mechanism.
 
+## eBPF Profiling
+
+`--enable-profiling` also installs the OpenTelemetry eBPF profiler as a systemd service, `coralogix-ebpf-profiler`. It profiles all processes on the host and sends profiles over OTLP to the collector on port 4317. Linux only, in local configuration mode (`--supervisor` is not supported yet).
+
+```bash
+CORALOGIX_PRIVATE_KEY="<your-private-key>" \
+  bash -c "$(curl -sSL https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.sh)" \
+  -- -c /path/to/config.yaml --enable-profiling
+```
+
+- The profiler binary comes from the upstream `otelcol-ebpf-profiler` release. `--profiler-version` sets the version (default: [`CURRENT_COLLECTOR_VERSION`](../../otel-supervised-ebpf-profiler/CURRENT_COLLECTOR_VERSION)).
+- It runs as root, since eBPF needs it, and serves its internal metrics on `localhost:8889` so it does not clash with the collector on 8888.
+- It adds host resource attributes (host name, `host.id`, cloud metadata on EC2, GCP and Azure). The service name comes from each process's `OTEL_SERVICE_NAME` or `OTEL_RESOURCE_ATTRIBUTES`, otherwise the executable path.
+- The collector runs with `--feature-gates=service.profilesSupport`, set in `/etc/otelcol-contrib/collector-options.env`. The installer also sets it whenever the config has a `profiles` pipeline.
+- Requires kernel 4.19 or newer on x86_64, or 5.5 or newer on arm64.
+
+Your config needs an `otlp` receiver on port 4317 and a `profiles` pipeline. The installer warns if it does not find one:
+
+```yaml
+exporters:
+  coralogix:
+    # ...
+    profiles:
+      headers:
+        x-coralogix-ingress: otlp/v1.10.0
+
+service:
+  pipelines:
+    profiles:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [coralogix]
+```
+
+`--uninstall` also removes the profiler.
+
 ## Supervisor Mode
 
 Supervisor mode enables remote configuration management through Coralogix [Fleet Management](https://coralogix.com/docs/user-guides/fleet-management/overview/):
@@ -184,6 +220,8 @@ CORALOGIX_DOMAIN="<your-domain>" CORALOGIX_PRIVATE_KEY="<your-private-key>" \
 | `--disable-package-upgrades`     | Disable Collector package upgrades in Supervisor mode                                                              |
 | `--supervisor-version <version>` | Supervisor version (supervisor mode only)                                                                          |
 | `--collector-version <version>`  | Collector version (supervisor mode only)                                                                           |
+| `--enable-profiling`             | Also install the eBPF profiler as a systemd service (Linux, local configuration mode only)                         |
+| `--profiler-version <version>`   | eBPF profiler version (with `--enable-profiling`)                                                                  |
 | `--uninstall`                    | Remove the collector (keeps config)                                                                                |
 | `--uninstall --purge`            | Remove the collector and all configuration                                                                         |
 | `-h, --help`                     | Show help message                                                                                                  |
@@ -203,6 +241,9 @@ CORALOGIX_DOMAIN="<your-domain>" CORALOGIX_PRIVATE_KEY="<your-private-key>" \
 | Installation Summary | `/etc/otelcol-contrib/INSTALLATION_SUMMARY.txt` |
 | Service              | `otelcol-contrib.service` (systemd)             |
 | Logs                 | `journalctl -u otelcol-contrib`                 |
+| Profiler Binary      | `/usr/local/bin/otelcol-ebpf-profiler`          |
+| Profiler Config      | `/etc/otelcol-contrib/profiler-config.yaml`     |
+| Profiler Service     | `coralogix-ebpf-profiler.service` (systemd)     |
 
 ### Supervisor Mode
 
