@@ -4,7 +4,7 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: coralogix-opentelemetry
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-agent-0.144.2
     app.kubernetes.io/name: opentelemetry-agent
@@ -17,7 +17,7 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: coralogix-opentelemetry-collector
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
@@ -30,7 +30,7 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: coralogix-opentelemetry-gateway
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-gateway-0.144.2
     app.kubernetes.io/name: opentelemetry-gateway
@@ -43,7 +43,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coralogix-opentelemetry-agent
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-agent-0.144.2
     app.kubernetes.io/name: opentelemetry-agent
@@ -192,14 +192,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -221,13 +221,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
       coralogix/resource_catalog:
         application_name: resource
         domain: eu2.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -821,7 +821,7 @@ data:
           type: move
         - default: skip-collector-logs-recombine
           routes:
-          - expr: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
+          - expr: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
             output: collector-logs-recombine
           type: router
         - combine_field: body
@@ -836,12 +836,12 @@ data:
         - id: skip-collector-logs-recombine
           type: noop
         - field: body
-          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
           regex: (?s)("stacktrace":"[^"]*)"}\n(.*)$
           replace_with: $${1}\\n$${2}"}
           type: regex_replace
         - drop_ratio: 1
-          expr: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
+          expr: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
             and ((body contains "logRecord") or (body contains "ResourceLog"))
           type: filter
         - default: logs-collection-continue
@@ -850,32 +850,32 @@ data:
             output: parse-body
           type: router
         - id: parse-body
-          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           parse_to: attributes["parsed_body_tmp"]
           type: json_parser
         - field: body
-          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           regex: \"resource\":{.*?},?
           replace_with: ""
           type: regex_replace
         - from: attributes["parsed_body_tmp"]["resource"]
-          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           to: resource["attributes_tmp"]
           type: move
         - field: attributes["parsed_body_tmp"]
-          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           type: remove
         - field: resource["attributes_tmp"]
           id: flatten-resource
-          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           type: flatten
@@ -1129,7 +1129,7 @@ data:
         resource:
           cx.agent.type: agent
           k8s.daemonset.name: coralogix-opentelemetry
-          k8s.namespace.name: eco-system
+          k8s.namespace.name: default
           k8s.node.name: ${env:KUBE_NODE_NAME}
           k8s.pod.name: ${env:KUBE_POD_NAME}
           service.name: opentelemetry-collector
@@ -1139,7 +1139,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coralogix-opentelemetry-collector
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
@@ -1163,14 +1163,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -1192,13 +1192,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
       coralogix/resource_catalog:
         application_name: resource
         domain: eu2.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -1841,7 +1841,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coralogix-opentelemetry-gateway
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-gateway-0.144.2
     app.kubernetes.io/name: opentelemetry-gateway
@@ -1865,14 +1865,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
         metrics:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -1894,7 +1894,7 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: helm-otel-integration/0.0.398
+            X-Coralogix-Distribution: helm-otel-integration/0.0.399
       debug: {}
     extensions:
       health_check:
@@ -2095,7 +2095,7 @@ data:
                   without_units: false
         resource:
           k8s.deployment.name: coralogix-opentelemetry-gateway
-          k8s.namespace.name: eco-system
+          k8s.namespace.name: default
           k8s.node.name: ${env:KUBE_NODE_NAME}
           k8s.pod.name: ${env:KUBE_POD_NAME}
           service.name: opentelemetry-collector
@@ -2240,7 +2240,7 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: coralogix-opentelemetry
-  namespace: eco-system
+  namespace: default
 ---
 # Source: otel-integration/charts/opentelemetry-cluster-collector/templates/clusterrolebinding.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -2260,14 +2260,14 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: coralogix-opentelemetry-collector
-  namespace: eco-system
+  namespace: default
 ---
 # Source: otel-integration/charts/opentelemetry-cluster-collector/templates/service.yaml
 apiVersion: v1
 kind: Service
 metadata:
   name: coralogix-opentelemetry-collector
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
@@ -2295,7 +2295,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: coralogix-opentelemetry-gateway
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-gateway-0.144.2
     app.kubernetes.io/name: opentelemetry-gateway
@@ -2324,7 +2324,7 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: coralogix-opentelemetry-agent
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-agent-0.144.2
     app.kubernetes.io/name: opentelemetry-agent
@@ -2342,7 +2342,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 005cc76439fd9ac499d041e18fc044aedd26b90d023c9064f350bb54b8039833
+        checksum/config: af4a4f82bf5dcf0e7e0729ae37ad43a7000dc6cea8b3fc8cc55a67c51a3f3b6b
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: render-check
@@ -2511,7 +2511,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: coralogix-opentelemetry-collector
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
@@ -2531,7 +2531,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: d9f0ca1c2c00ace3c1e30af50fdd4637db891d15eeab1b598895470d5f92d83f
+        checksum/config: d0da0bde62412c71343344bacf6bddd44a3b3d02448efc19ce4ccab84bffeeef
 
       labels:
         app.kubernetes.io/name: opentelemetry-cluster-collector
@@ -2634,7 +2634,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: coralogix-opentelemetry-gateway
-  namespace: eco-system
+  namespace: default
   labels:
     helm.sh/chart: opentelemetry-gateway-0.144.2
     app.kubernetes.io/name: opentelemetry-gateway
@@ -2654,7 +2654,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 2c1046da5c659bf4acc2adde98b9bce95e3cf441394b6c5c8a3f2713009e9479
+        checksum/config: e32eaca727108ed2eec0ba609db04ffff28faa762daf0bbea70b8d09bfd1a00f
 
       labels:
         app.kubernetes.io/name: opentelemetry-gateway
