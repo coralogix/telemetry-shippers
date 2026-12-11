@@ -75,14 +75,9 @@ jobs:
             - 'logs/fluentd/k8s-helm/coralogix/**'
           logs-fluentd-http:
             - 'logs/fluentd/k8s-helm/http/**'
-          ec2-otel-agent:
-            - 'otel-agent/ecs-ec2/**'
-          k8s-otel-agent:
-            - 'otel-agent/k8s-helm/**'
-          otel-infrastructure-collector:
-            - 'otel-infrastructure-collector/k8s-helm/**'
           otel-integration:
             - 'otel-integration/k8s-helm/**'
+            - '!otel-integration/k8s-helm/README.md'
             - '!otel-integration/k8s-helm/tests/**'
             - '!otel-integration/k8s-helm/e2e-test/**'
           metrics-prometheus-agent:
@@ -98,15 +93,6 @@ jobs:
         steps.filter.outputs.logs-fluentd-http == 'true' ||
         steps.filter.outputs.logs-fluentd-http == 'true'
       run: scripts/changelog_check.sh logs
-    - name: OpenTelemetry Agent K8S Changelog
-      if: steps.filter.outputs.k8s-otel-agent == 'true'
-      run: scripts/changelog_check.sh otel-agent/k8s-helm
-    - name: OpenTelemetry Agent EC2 Changelog
-      if: steps.filter.outputs.ec2-otel-agent == 'true'
-      run: scripts/changelog_check.sh otel-agent/ecs-ec2
-    - name: OpenTelemetry Infrastructure Collector Changelog
-      if: steps.filter.outputs.otel-infrastructure-collector == 'true'
-      run: scripts/changelog_check.sh otel-infrastructure-collector
     - name: OpenTelemetry Integration Changelog
       if: steps.filter.outputs.otel-integration == 'true'
       run: scripts/changelog_check.sh otel-integration

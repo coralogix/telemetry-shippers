@@ -6,6 +6,7 @@ on:
     branches: master
     paths:
     - 'otel-integration/k8s-helm/**'
+    - '!otel-integration/k8s-helm/README.md'
 
 env:
   CHART_VERSION: $(yq eval '.version' otel-integration/k8s-helm/Chart.yaml)
