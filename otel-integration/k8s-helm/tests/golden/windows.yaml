@@ -4,9 +4,9 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: coralogix-opentelemetry-windows
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.144.0
+    helm.sh/chart: opentelemetry-agent-windows-0.144.2
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -17,9 +17,9 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: coralogix-opentelemetry
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-agent-0.144.0
+    helm.sh/chart: opentelemetry-agent-0.144.2
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -30,9 +30,9 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: coralogix-opentelemetry-collector
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.144.0
+    helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -43,9 +43,9 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coralogix-opentelemetry-windows-agent
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.144.0
+    helm.sh/chart: opentelemetry-agent-windows-0.144.2
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -109,7 +109,7 @@ data:
           non_identifying_attributes:
             cx.agent.type: agent
             cx.cluster.name: 'golden-render'
-            helm.chart.opentelemetry-agent-windows.version: 0.144.0
+            helm.chart.opentelemetry-agent-windows.version: 0.144.2
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -311,7 +311,7 @@ data:
         exclude:
         - C:\var\log\pods\*\*\*.gz
         - C:\var\log\pods\*\*\*.tmp
-        - C:\var\log\pods\default_coralogix-opentelemetry-windows*_*\opentelemetry-agent-windows\*.log*
+        - C:\var\log\pods\eco-system_coralogix-opentelemetry-windows*_*\opentelemetry-agent-windows\*.log*
         force_flush_period: 0
         include:
         - C:\var\log\pods\*\*\*.log
@@ -549,9 +549,9 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coralogix-opentelemetry-agent
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-agent-0.144.0
+    helm.sh/chart: opentelemetry-agent-0.144.2
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -760,7 +760,7 @@ data:
           non_identifying_attributes:
             cx.agent.type: agent
             cx.cluster.name: 'golden-render'
-            helm.chart.opentelemetry-agent.version: 0.144.0
+            helm.chart.opentelemetry-agent.version: 0.144.2
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -1308,7 +1308,7 @@ data:
           type: move
         - default: skip-collector-logs-recombine
           routes:
-          - expr: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
+          - expr: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
             output: collector-logs-recombine
           type: router
         - combine_field: body
@@ -1323,12 +1323,12 @@ data:
         - id: skip-collector-logs-recombine
           type: noop
         - field: body
-          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
           regex: (?s)("stacktrace":"[^"]*)"}\n(.*)$
           replace_with: $${1}\\n$${2}"}
           type: regex_replace
         - drop_ratio: 1
-          expr: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
+          expr: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/opentelemetry-agent/.*.log")
             and ((body contains "logRecord") or (body contains "ResourceLog"))
           type: filter
         - default: logs-collection-continue
@@ -1337,32 +1337,32 @@ data:
             output: parse-body
           type: router
         - id: parse-body
-          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           parse_to: attributes["parsed_body_tmp"]
           type: json_parser
         - field: body
-          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           regex: \"resource\":{.*?},?
           replace_with: ""
           type: regex_replace
         - from: attributes["parsed_body_tmp"]["resource"]
-          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           to: resource["attributes_tmp"]
           type: move
         - field: attributes["parsed_body_tmp"]
-          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           type: remove
         - field: resource["attributes_tmp"]
           id: flatten-resource
-          if: (attributes["log.file.path"] matches "/var/log/pods/default_coralogix-opentelemetry.*_.*/.*/.*.log")
+          if: (attributes["log.file.path"] matches "/var/log/pods/eco-system_coralogix-opentelemetry.*_.*/.*/.*.log")
             and not (body matches "\"logger\":\"supervisor\\.collector\"")
           on_error: send_quiet
           type: flatten
@@ -1628,7 +1628,7 @@ data:
         resource:
           cx.agent.type: agent
           k8s.daemonset.name: coralogix-opentelemetry
-          k8s.namespace.name: default
+          k8s.namespace.name: eco-system
           k8s.node.name: ${env:KUBE_NODE_NAME}
           k8s.pod.name: ${env:KUBE_POD_NAME}
           service.name: opentelemetry-collector
@@ -1638,9 +1638,9 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coralogix-opentelemetry-collector
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.144.0
+    helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -1725,7 +1725,7 @@ data:
           non_identifying_attributes:
             cx.agent.type: cluster-collector
             cx.cluster.name: 'golden-render'
-            helm.chart.opentelemetry-cluster-collector.version: 0.144.0
+            helm.chart.opentelemetry-cluster-collector.version: 0.144.2
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -2341,7 +2341,7 @@ kind: ClusterRole
 metadata:
   name: coralogix-opentelemetry-agent-windows
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.144.0
+    helm.sh/chart: opentelemetry-agent-windows-0.144.2
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2369,7 +2369,7 @@ kind: ClusterRole
 metadata:
   name: coralogix-opentelemetry-agent
   labels:
-    helm.sh/chart: opentelemetry-agent-0.144.0
+    helm.sh/chart: opentelemetry-agent-0.144.2
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2397,7 +2397,7 @@ kind: ClusterRole
 metadata:
   name: coralogix-opentelemetry-collector
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.144.0
+    helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2491,7 +2491,7 @@ kind: ClusterRoleBinding
 metadata:
   name: coralogix-opentelemetry-agent-windows
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.144.0
+    helm.sh/chart: opentelemetry-agent-windows-0.144.2
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2503,7 +2503,7 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: coralogix-opentelemetry-windows
-  namespace: default
+  namespace: eco-system
 ---
 # Source: otel-integration/charts/opentelemetry-agent/templates/clusterrolebinding.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -2511,7 +2511,7 @@ kind: ClusterRoleBinding
 metadata:
   name: coralogix-opentelemetry-agent
   labels:
-    helm.sh/chart: opentelemetry-agent-0.144.0
+    helm.sh/chart: opentelemetry-agent-0.144.2
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2523,7 +2523,7 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: coralogix-opentelemetry
-  namespace: default
+  namespace: eco-system
 ---
 # Source: otel-integration/charts/opentelemetry-cluster-collector/templates/clusterrolebinding.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -2531,7 +2531,7 @@ kind: ClusterRoleBinding
 metadata:
   name: coralogix-opentelemetry-collector
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.144.0
+    helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2543,16 +2543,16 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: coralogix-opentelemetry-collector
-  namespace: default
+  namespace: eco-system
 ---
 # Source: otel-integration/charts/opentelemetry-cluster-collector/templates/service.yaml
 apiVersion: v1
 kind: Service
 metadata:
   name: coralogix-opentelemetry-collector
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.144.0
+    helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2578,9 +2578,9 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: coralogix-opentelemetry-windows-agent
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-agent-windows-0.144.0
+    helm.sh/chart: opentelemetry-agent-windows-0.144.2
     app.kubernetes.io/name: opentelemetry-agent-windows
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2596,7 +2596,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 3fefb4c0dd79a1a4a8e6ef3756c9ca60a45a71708dd81fefb092daf19eb9d554
+        checksum/config: 9874234c3fcfa460129b33a948f1434955ef0b3960deee02dcaa42d8435d96b0
       labels:
         app.kubernetes.io/name: opentelemetry-agent-windows
         app.kubernetes.io/instance: render-check
@@ -2748,9 +2748,9 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: coralogix-opentelemetry-agent
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-agent-0.144.0
+    helm.sh/chart: opentelemetry-agent-0.144.2
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2766,7 +2766,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 34e0a00468852a893343a33aeabd72373668801afcc1274c84c99be708467e81
+        checksum/config: 141b927cf0cb3ebf688c2b2d2d89147fd5c914f06e7551c93cb250523edfdfd1
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: render-check
@@ -2936,9 +2936,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: coralogix-opentelemetry-collector
-  namespace: default
+  namespace: eco-system
   labels:
-    helm.sh/chart: opentelemetry-cluster-collector-0.144.0
+    helm.sh/chart: opentelemetry-cluster-collector-0.144.2
     app.kubernetes.io/name: opentelemetry-cluster-collector
     app.kubernetes.io/instance: render-check
     app.kubernetes.io/version: "0.166.0"
@@ -2956,7 +2956,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 6557177eb7b311c0266b829b5d38cd9ca18d9965b42dac5de02de61afd486d9d
+        checksum/config: d9f0ca1c2c00ace3c1e30af50fdd4637db891d15eeab1b598895470d5f92d83f
 
       labels:
         app.kubernetes.io/name: opentelemetry-cluster-collector
