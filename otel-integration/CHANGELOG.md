@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.398 / 2026-12-11
+
+- [Chore] Bump operator chart and autoinstrumentation images to match OpenTelemetry Operator v0.165.0 (operator chart `0.129.1` -> `0.131.0`,java `2.32.0` -> `2.34.0`,python `0.66b1` -> `0.66b3`,dotnet `1.17.0` -> `1.20.0`).
+
 ### v0.0.397 / 2026-12-10
 
 - [Breaking] Deprecate the legacy `coralogix-ebpf-profiler` subchart; it will be removed in a future release. Profiler 0.0.16 cannot export to the bundled collector, which rejects its profiles with `proto: wrong wireType = 2 for field LinkIndex`. Enabling it now fails the install with migration steps to `opentelemetry-ebpf-profiler` (see UPGRADING.md).
