@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.398 / 2026-12-10
+
+- [Chore] Bump the coralogix-operator subchart from 2.24.1 to 2.24.3 ([release notes](https://github.com/coralogix/coralogix-operator/releases/tag/v2.24.3)).
+
 ### v0.0.397 / 2026-12-10
 
 - [Breaking] Deprecate the legacy `coralogix-ebpf-profiler` subchart; it will be removed in a future release. Profiler 0.0.16 cannot export to the bundled collector, which rejects its profiles with `proto: wrong wireType = 2 for field LinkIndex`. Enabling it now fails the install with migration steps to `opentelemetry-ebpf-profiler` (see UPGRADING.md).
