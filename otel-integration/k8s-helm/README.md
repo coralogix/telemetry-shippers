@@ -699,7 +699,7 @@ Enable this preset through the values above instead of adding a hand-written `re
 ## Database monitoring
 
 > [!WARNING]
-> This feature is highly experimental. It may introduce breaking changes, stop working, or be removed at any time.
+> Database monitoring is a beta feature. It may introduce breaking changes.
 
 Set `opentelemetry-db-monitoring.enabled: true` to deploy a dedicated PostgreSQL collector.
 It runs one replica and uses `Recreate` updates to avoid duplicate polling during upgrades.
