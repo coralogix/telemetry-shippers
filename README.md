@@ -17,6 +17,13 @@ This repository contains directories for each integration type, logs and metrics
 
 Inside each integration type there are multiple ways to install our integrations, using helm, installing kubernetes manifests directly, using a docker image or installing a service.
 
+## Releases
+
+| Component                                      | Where it is released                                                                                                                                                                                             | Release notes                              |
+|------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------|
+| OTel Installer (Linux, macOS, Windows, Docker) | [GitHub Releases](https://github.com/coralogix/telemetry-shippers/releases/latest) (`otel-installer-v*`, marked Latest)                                                                                          | [CHANGELOG](otel-installer/CHANGELOG.md)   |
+| OTel Integration Helm chart                    | Helm repo `https://cgx.jfrog.io/artifactory/coralogix-charts-virtual` and [GitHub Releases](https://github.com/coralogix/telemetry-shippers/releases?q=otel-integration-v&expanded=true) (`otel-integration-v*`) | [CHANGELOG](otel-integration/CHANGELOG.md) |
+
 ## Helm/Kubernetes integrations prerequisite
 
 All K8s integrations, both helm and manifests, require a `secret` called `coralogix-keys` with the relevant `private key` under a secret key called `PRIVATE_KEY`,

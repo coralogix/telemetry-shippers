@@ -21,7 +21,9 @@ import (
 
 var (
 	releaseHeaderPattern = regexp.MustCompile(`^### (v\d+\.\d+\.\d+) / (\d{4}-\d{2}-\d{2})$`)
-	nowFunc              = time.Now
+	// Changelogs are published as customer-facing release notes: no internal ticket IDs.
+	ticketIDPattern = regexp.MustCompile(`\b[A-Z]{2,}-\d+\b`)
+	nowFunc         = time.Now
 )
 
 var allowedTags = map[string]bool{
@@ -448,6 +450,16 @@ func parseMarkdown(r io.Reader) (parseResult, error) {
 
 		if trimmed == "" {
 			continue
+		}
+
+		// Any line can end up in published release notes, not only "- " entries.
+		if id := ticketIDPattern.FindString(trimmed); id != "" {
+			return parseResult{}, parseError{
+				ReleaseVersion: releaseVersion(result.Log.Releases, currentRelease),
+				ReleaseDate:    releaseDate(result.Log.Releases, currentRelease),
+				Reason:         fmt.Sprintf("internal ticket ID %q must not appear in customer-facing changelog", id),
+				Line:           line,
+			}
 		}
 
 		if matches := releaseHeaderPattern.FindStringSubmatch(trimmed); matches != nil {

@@ -99,6 +99,14 @@ before you submit your code:
 - passing CI
 - resolved discussions
 
+## Changelog entries
+
+Component changelogs are published as the GitHub Release notes, so write them for customers:
+
+- Say what changed for the user and what they need to do, in plain words.
+- Use `[Breaking]`, `[Feat]`, `[Fix]`, `[Change]` or `[Chore]`. Point breaking changes to the migration steps (for example `UPGRADING.md`).
+- No internal ticket IDs, customer names, internal links or internal repository names. CI rejects ticket IDs such as `ABC-123`.
+
 ## Standalone chart versioning (linux / windows / macos)
 
 The three standalone charts (`otel-linux-standalone`, `otel-windows-standalone`,

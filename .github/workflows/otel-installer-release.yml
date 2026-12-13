@@ -49,11 +49,12 @@ jobs:
         id: changelog
         run: |
           VERSION="${{ steps.version.outputs.version }}"
+          NOTES=$(.github/scripts/changelog-notes.sh otel-installer/CHANGELOG.md "$VERSION")
           {
             echo 'content<<EOF'
-            awk "/^## \[${VERSION}\]/,/^## \[[0-9]/" otel-installer/CHANGELOG.md | head -n -1 | tail -n +2
+            echo "$NOTES"
             echo 'EOF'
-          } >> $GITHUB_OUTPUT
+          } >> "$GITHUB_OUTPUT"
 
       - name: Prepare assets
         if: steps.check.outputs.skip == 'false'
@@ -107,6 +108,8 @@ jobs:
             dist/docker-install.sh
             dist/*.sha256
           fail_on_unmatched_files: true
+          # Install docs download from releases/latest/download/: keep Latest on the installer.
+          make_latest: true
 
       - name: Attestation
         if: steps.check.outputs.skip == 'false'

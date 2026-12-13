@@ -1,0 +1,77 @@
+name: Component Release
+
+# Shared: publishes one GitHub Release per component version, with notes taken
+# from the component's CHANGELOG. Never marked Latest: "Latest" stays on the
+# OTel Installer, whose docs download from releases/latest/download/.
+
+on:
+  workflow_call:
+    inputs:
+      component:
+        description: Tag prefix, e.g. otel-integration (tag is <component>-v<version>)
+        type: string
+        required: true
+      title:
+        description: Release title prefix, e.g. "OTel Integration Helm Chart"
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      changelog:
+        description: Path to the component CHANGELOG.md
+        type: string
+        required: true
+      footer:
+        description: Markdown appended after the changelog notes
+        type: string
+        default: ''
+  # Retry path: after fixing a CHANGELOG on master, run manually to publish a missed release.
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Tag prefix, e.g. otel-integration (tag is <component>-v<version>)
+        type: string
+        required: true
+      title:
+        description: Release title prefix, e.g. "OTel Integration Helm Chart"
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      changelog:
+        description: Path to the component CHANGELOG.md
+        type: string
+        required: true
+      footer:
+        description: Markdown appended after the changelog notes
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.component }}-v${{ inputs.version }}
+          TITLE: ${{ inputs.title }} v${{ inputs.version }}
+          VERSION: ${{ inputs.version }}
+          CHANGELOG: ${{ inputs.changelog }}
+          FOOTER: ${{ inputs.footer }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG already released, skipping"
+            exit 0
+          fi
+
+          .github/scripts/changelog-notes.sh "$CHANGELOG" "$VERSION" > notes.md
+          printf '\n%s\n' "$FOOTER" >> notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md --latest=false
