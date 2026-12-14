@@ -172,6 +172,7 @@ func collectAgentScenario(t *testing.T) agentScenarioResult {
 	waitForLogs(t, 1, logsConsumer)
 	waitForTraces(t, 10, tracesConsumer)
 	waitForMetrics(t, 20, metricsConsumer)
+	waitForExpectedMetrics(t, metricsConsumer)
 
 	return agentScenarioResult{
 		logs:             cloneLogs(logsConsumer.AllLogs()),
@@ -181,6 +182,24 @@ func collectAgentScenario(t *testing.T) agentScenarioResult {
 		testID:           testID,
 		windowsNodeNames: windowsNodeNames,
 	}
+}
+
+// waitForExpectedMetrics waits until every required name in expectedMetrics is received.
+// The span pipeline's own metrics can arrive after the first metric batches.
+func waitForExpectedMetrics(t *testing.T, mc *consumertest.MetricsSink) {
+	t.Helper()
+
+	require.Eventually(t, func() bool {
+		received := mc.AllMetrics()
+		var missing []string
+		for name, found := range expectedMetrics {
+			if !found && !collectorMetricExists(received, name) {
+				missing = append(missing, name)
+			}
+		}
+		t.Logf("Waiting for expected metrics: %d missing %v", len(missing), missing)
+		return len(missing) == 0
+	}, 5*time.Minute, 2*time.Second, "expected metrics were not received")
 }
 
 func collectWindowsAgentScenario(t *testing.T, windowsNodeNames map[string]struct{}) agentScenarioResult {
