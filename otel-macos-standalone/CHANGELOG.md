@@ -2,6 +2,13 @@
 
 ## otel-macos-standalone
 
+### v0.0.86 / 2026-12-14
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.144.3
+
+#### Changes from opentelemetry-collector 0.144.3:
+- [Breaking] `presets.dbMonitoring`: remove MySQL support. `presets.dbMonitoring.mysql` is no longer accepted; only PostgreSQL targets are supported. The separate `presets.mysql` preset is unchanged.
+
 ### v0.0.85 / 2026-12-11
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.2

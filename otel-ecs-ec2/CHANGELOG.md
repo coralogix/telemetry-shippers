@@ -1,5 +1,12 @@
 # Changelog
 
+### v0.0.82 / 2026-12-14
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.144.3`.
+
+#### Changes from opentelemetry-collector 0.144.3:
+- [Breaking] `presets.dbMonitoring`: remove MySQL support. `presets.dbMonitoring.mysql` is no longer accepted; only PostgreSQL targets are supported. The separate `presets.mysql` preset is unchanged.
+
 ### v0.0.81 / 2026-12-11
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.144.2`.
