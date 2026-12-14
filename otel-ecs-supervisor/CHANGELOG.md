@@ -2,6 +2,10 @@
 
 ## ecs-ec2-integration
 
+### 0.0.23 / 2026-12-14
+
+* [IMPROVEMENT] Updated the default supervised CDOT image to `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-cdot:v0.21.2`, which bundles CDOT v0.5.20. (PR pending)
+
 ### 0.0.22 / 2026-12-06
 
 * [IMPROVEMENT] Updated the default supervised CDOT image to `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-cdot:v0.21.0`, which bundles Supervisor 0.166.0. (PR pending)
