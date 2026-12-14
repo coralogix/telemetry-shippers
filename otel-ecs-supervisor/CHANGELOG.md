@@ -4,7 +4,7 @@
 
 ### 0.0.23 / 2026-12-14
 
-* [IMPROVEMENT] Updated the default supervised CDOT image to `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-cdot:v0.22.0`, which bundles Supervisor 0.167.0. (PR pending)
+* [IMPROVEMENT] Updated the default supervised CDOT image to `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-cdot:v0.22.0`, which bundles Supervisor 0.167.0. ([#1179](https://github.com/coralogix/telemetry-shippers/pull/1179))
 
 ### 0.0.22 / 2026-12-06
 
