@@ -73,7 +73,9 @@ For installation of each integration, please go inside each intergation's direct
 - [Fluentd-HTTP chart](https://github.com/coralogix/telemetry-shippers/blob/master/logs/fluentd/k8s-helm/http/README.md)
 - [Fluent-bit-HTTP chart](https://github.com/coralogix/telemetry-shippers/blob/master/logs/fluent-bit/k8s-helm/http/README.md)
 - [Prometheus operator chart](https://github.com/coralogix/telemetry-shippers/blob/master/metrics/prometheus/operator/README.md)
-- [OpenTelementry-Agent chart](https://github.com/coralogix/telemetry-shippers/blob/master/otel-agent/README.md)
+- [OpenTelemetry Integration chart](otel-integration/k8s-helm/README.md)
+
+The standalone OpenTelemetry Agent and OpenTelemetry Infrastructure Collector charts have been retired from this repository. Use the OpenTelemetry Integration chart for new Kubernetes deployments. Historical source, examples, and dashboards are available in the archived [OpenTelemetry Agent](https://github.com/coralogix/telemetry-shippers/tree/62a203b7f2d85c9d3296a7c62bd29d80779660e3/otel-agent) and [OpenTelemetry Infrastructure Collector](https://github.com/coralogix/telemetry-shippers/tree/62a203b7f2d85c9d3296a7c62bd29d80779660e3/otel-infrastructure-collector) directories.
 
 ### Kubernetes
 

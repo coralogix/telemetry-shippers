@@ -25,12 +25,9 @@ jobs:
             - 'logs/fluentd/k8s-helm/coralogix/**'
           logs-fluentd-http:
             - 'logs/fluentd/k8s-helm/http/**'
-          otel-agent:
-            - 'otel-agent/k8s-helm/**'
-          otel-infrastructure-collector:
-            - 'otel-infrastructure-collector/k8s-helm/**'
           otel-integration:
             - 'otel-integration/k8s-helm/**'
+            - '!otel-integration/k8s-helm/README.md'
             - '!otel-integration/k8s-helm/tests/**'
             - '!otel-integration/k8s-helm/e2e-test/**'
           metrics-prometheus-agent:
@@ -50,12 +47,6 @@ jobs:
     - name: Fluentd-HTTP Chart
       if: steps.filter.outputs.logs-fluentd-http == 'true'
       run: scripts/version_bump_check.sh logs/fluentd/k8s-helm/http
-    - name: OpenTelemetry Agent Chart
-      if: steps.filter.outputs.otel-agent == 'true'
-      run: scripts/version_bump_check.sh otel-agent/k8s-helm
-    - name: OpenTelemetry Infrastructure Collector Chart
-      if: steps.filter.outputs.otel-infrastructure-collector == 'true'
-      run: scripts/version_bump_check.sh otel-infrastructure-collector/k8s-helm
     - name: OpenTelemetry Integration Chart
       if: steps.filter.outputs.otel-integration == 'true'
       run: scripts/version_bump_check.sh otel-integration/k8s-helm
