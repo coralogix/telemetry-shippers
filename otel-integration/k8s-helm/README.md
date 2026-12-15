@@ -914,10 +914,10 @@ resourceAttributes:
 plans from its CloudWatch PostgreSQL log group. The receiver reads JSON `auto_explain`
 plans with a query ID and applies the target's user exclusions.
 
-1. Configure PostgreSQL log exports and `auto_explain.log_format = json` on the database.
-   See the [RDS log export guide](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.Concepts.PostgreSQL.html).
-2. Give the collector's AWS identity `logs:FilterLogEvents` on the log group.
-3. Enable it on the target:
+1. In the database parameter group, load [`auto_explain`](https://www.postgresql.org/docs/16/auto-explain.html) in the monitored application sessions (for example, add it to `shared_preload_libraries` without removing existing entries). Apply the parameter group changes and restart or reconnect as required for the preload settings.
+2. Configure a positive `auto_explain.log_min_duration` (for example, `500ms`), set `auto_explain.log_format = json` and `auto_explain.log_verbose = on`, and keep the `LOG` severity. Enable query ID computation with `compute_query_id = on` if it is not already active. JSON applies to the plan payload; it does not require PostgreSQL's `jsonlog` destination. `auto_explain.log_analyze` is optional and adds overhead; leave it off unless you need execution statistics.
+3. [Export the standard PostgreSQL logs to CloudWatch](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.Concepts.PostgreSQL.html). Verify that a qualifying query produces a `LOG: duration: … plan:` entry with a JSON plan containing a nonzero `Query Identifier`. The Collector skips plans without that ID. These logs do not use the SQL functions for estimated plans.
+4. Give the Collector's AWS identity `logs:FilterLogEvents` on the log group, then enable collection on the target:
 
    ```yaml
    # Settings on a PostgreSQL target
