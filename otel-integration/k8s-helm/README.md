@@ -732,6 +732,23 @@ See the [PostgreSQL receiver setup](https://github.com/open-telemetry/openteleme
 Catalog records use the Coralogix resource catalog exporter routing.
 If you enable Fleet Management with Supervisor, set `presets.fleetManagement.supervisor.minimalCollectorConfig: false` to keep the DB pipelines.
 
+### PostgreSQL estimated query plans
+
+Estimated plans are enabled by default, but Helm does not install the PostgreSQL functions they use.
+On PostgreSQL 16 or later, have a database administrator run
+[`postgresql-explain.sql`](https://github.com/coralogix/opentelemetry-helm-charts/blob/5e813cadad358c370ec6299a79e9d75de5c8df05/charts/opentelemetry-collector/config/db-monitoring/postgresql-explain.sql)
+once in each database listed in the target's `databases`. If the list is omitted, use `connectDatabase` (defaults to `postgres`).
+The script creates `otel.explain_top(integer)` and `otel.explain_running(integer)` and grants the collector login permission to call them.
+
+For the `orders` example, replace `app` with the role that owns the application tables and `otel` with the target's `username`:
+
+```sh
+psql -v owner=app -v monitor=otel -d orders -f postgresql-explain.sql
+```
+
+If you skip this step, the collector does not emit estimated plans. The other DB monitoring signals still work when their own prerequisites are met.
+PostgreSQL server log collection does not use these functions.
+
 Run the live PostgreSQL test from `otel-integration/k8s-helm/e2e-test`:
 
 ```sh
