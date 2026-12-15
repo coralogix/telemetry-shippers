@@ -828,7 +828,8 @@ config_has_discovery() {
 config_has_process_metrics() {
     local config_file="$1"
     [ -f "$config_file" ] || return 1
-    grep -q "hostmetrics" "$config_file" 2>/dev/null && \
+    # Charts name the receiver `host_metrics`; older configs use `hostmetrics`.
+    grep -Eq "host_?metrics" "$config_file" 2>/dev/null && \
     grep -q "process:" "$config_file" 2>/dev/null || \
     grep -q "process.*enabled.*true" "$config_file" 2>/dev/null
 }
@@ -2627,6 +2628,13 @@ EnvironmentFile=-${CONFIG_DIR}/discovery.env"
             fi
             env_lines="${env_lines}
 EnvironmentFile=-${COLLECTOR_OPTIONS_ENV_FILE}"
+
+            # The package unit sets NoNewPrivileges=true, which ignores file capabilities (setcap),
+            # so grant them as ambient capabilities, as the Supervisor drop-in does.
+            if [ "$ENABLE_CAPABILITIES" = true ]; then
+                env_lines="${env_lines}
+AmbientCapabilities=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH"
+            fi
             
             $SUDO_CMD tee "/etc/systemd/system/${SERVICE_NAME}.service.d/override.conf" >/dev/null <<EOF
 [Service]
