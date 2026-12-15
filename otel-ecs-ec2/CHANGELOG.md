@@ -1,5 +1,12 @@
 # Changelog
 
+### v0.0.85 / 2026-12-15
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.2`.
+
+#### Changes from opentelemetry-collector 0.145.2:
+- [Feat] Add `presets.logsCollection.postgresql.enabled` to recombine multiline PostgreSQL server logs and route opted-in pods' stderr with the `cx.source.integration.type: db-logs` resource attribute.
+
 ### v0.0.84 / 2026-12-15
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.1`.

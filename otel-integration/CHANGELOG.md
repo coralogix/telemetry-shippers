@@ -2,6 +2,13 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.404 / 2026-12-15
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.2
+
+#### Changes from opentelemetry-collector 0.145.2:
+- [Feat] Add `presets.logsCollection.postgresql.enabled` to recombine multiline PostgreSQL server logs and route opted-in pods' stderr with the `cx.source.integration.type: db-logs` resource attribute.
+
 ### v0.0.403 / 2026-12-15
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.1
