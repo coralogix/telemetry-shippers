@@ -793,8 +793,13 @@ helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
   to both native PostgreSQL and SQL receivers.
 - **`resourceAttributes`**: metadata that describes the database, such as
   `k8s.cluster.name`, `k8s.namespace.name`, `k8s.statefulset.name`, or cloud attributes.
-  These fields are optional. The SQL pipelines do not use `k8sattributes`, even for PostgreSQL running in Kubernetes. Set Kubernetes fields only if you need to link the database to a Kubernetes workload. For RDS or Aurora, omit Kubernetes fields and see [AWS RDS and Aurora](#aws-rds-and-aurora). The preset sets `db.system.name`, `server.address`, `server.port`, and `cx.db.instance.id` from
-  the connection and identity fields.
+  To link a Kubernetes-hosted database to its workload, set `k8s.cluster.name`,
+  `k8s.namespace.name`, and the appropriate workload name attribute, such as
+  `k8s.statefulset.name` or `k8s.deployment.name`. The SQL pipelines do not use
+  `k8sattributes`, so supply these values explicitly. For RDS or Aurora, see
+  [AWS RDS and Aurora](#aws-rds-and-aurora). The preset sets `db.system.name`,
+  `server.address`, `server.port`, and `cx.db.instance.id` from the connection and
+  identity fields.
 
 ### Collection and schedules
 
@@ -866,10 +871,14 @@ Plan events set `db.plan.source` to `statements` or `activity`. To turn plans of
 identity `rds-db:connect`, and grant the database user `rds_iam`. See the
 [AWS IAM database auth extension](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/extension/dbauth/awsiamdbauthextension/README.md).
 
-**Resource attributes.** For detected RDS or Aurora targets, the preset defaults
-`cloud.provider` to `aws` and `cloud.platform` to `aws_rds`. Supply the database's
-`cloud.account.id` through `resourceAttributes`. For `auth.aws_iam` targets with an RDS
-endpoint, all of the target's telemetry also gets:
+**Inventory metadata.** To merge a database with the instance found by the AWS scan,
+the catalog's `db.instance.id` must be the RDS DB identifier, and the telemetry must
+include the matching `cloud.account.id` and `cloud.region`. Set
+`cloud.platform: aws_rds` as well: if account or region is missing, it prevents a
+second database identified only by the identifier from appearing. Supply account and,
+where needed, region through `resourceAttributes`. For detected RDS or Aurora targets,
+the preset defaults `cloud.provider` to `aws` and `cloud.platform` to `aws_rds`.
+For `auth.aws_iam` targets with an RDS endpoint, all of the target's telemetry also gets:
 
 - `cloud.region` from the endpoint;
 - `aws.rds.db_instance_identifier` from an instance endpoint, or
@@ -881,32 +890,30 @@ Proxy and custom endpoints give only the region. `resourceAttributes` override t
 
 - **Catalog IDs.** Direct RDS and Aurora instance endpoints supply the ID for both
   `db.instance.id` and `db.schema.instance.id`. Other targets, including cluster
-  and proxy endpoints, use `instanceId` for both fields.
+  and proxy endpoints, use `instanceId` for both fields. Set `instanceId` to the
+  RDS DB identifier when it is used as the fallback.
 - **AWS instance ID.** `aws.rds.db_instance_identifier` comes from
   `aurora_db_instance_identifier()` or `rds_tools.db_instance_identifier()`. On
   standard RDS, the lookup needs `rds_tools` 1.2 or later and permission to call
   the function. A direct AWS instance endpoint supplies the fallback ID.
-- **AWS engine.** `cx.aws.rds.engine` is `aurora-postgresql` when the database
-  exposes an Aurora-only function. If the catalog finds `rds_tools` and no
-  Aurora function, it uses `postgres`.
 - **Region.** `cloud.region` comes from Aurora replication data when it gives one
   region for the connected instance. A regional AWS endpoint supplies the fallback.
 
 The catalog uses the same discovered region on `db.instance` and `db.schema`, and
-reports the discovered AWS instance ID and engine on `db.instance`. Inventory uses the
-region, AWS account, and catalog ID to link the records. Put fallback values in the
-target's `resourceAttributes`, for example when `host` is a custom DNS name instead of
-an RDS endpoint:
+reports the discovered AWS instance ID on `db.instance`. For example, when `host` is a
+custom DNS name instead of an RDS endpoint, set the identifier and fallback cloud
+attributes explicitly:
 
 ```yaml
 # Settings on a PostgreSQL target
 username: otel
+instanceId: orders-db
 auth:
   aws_iam:
     region: us-east-1
 resourceAttributes:
   cloud.account.id: "123456789012"
-  cx.aws.rds.engine: postgres
+  cloud.platform: aws_rds
   cloud.region: us-east-1
 ```
 
