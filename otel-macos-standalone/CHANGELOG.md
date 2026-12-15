@@ -2,6 +2,17 @@
 
 ## otel-macos-standalone
 
+### v0.0.87 / 2026-12-15
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.144.4
+
+#### Changes from opentelemetry-collector 0.144.4:
+- [Change] `presets.dbMonitoring.postgresql`: each target now has small ingest pipelines that tag the target and forward to one shared pipeline per kind (metrics, queries, activity, plans, catalog) through `forward` connectors: `forward/db_monitoring_postgresql` carries metrics and query logs, and `forward/db_monitoring_postgresql_<kind>` carries activity, plans and catalog. The shared processors (semconv, prepare, redaction, cleanup) run once for all targets instead of once per target. RDS plans keep their own pipeline.
+- [Change] `presets.dbMonitoring.postgresql`: the activity query now skips the excluded users (`excludeUsers`, or the collector login, `otel`, `rdsadmin` and `otel_catalog` by default) in SQL. Sessions with no user, such as autovacuum workers, are kept. The `own_queries` filter processor now only runs on query samples, top queries and RDS logs, and plans no longer go through it.
+- [Feat] `presets.dbMonitoring.postgresql[].queryPlans`: add `topFunction` and `runningFunction` to call plan functions installed under other names. They take lowercase `schema.function` names and default to `otel.explain_top` and `otel.explain_running`. The plan queries now quote the schema and function names.
+- [Feat] Add the `db-monitoring-receivers` example. It sets `collectionInterval`, `initialDelay`, and `timeout` for every PostgreSQL receiver, and overrides native receiver options through `config`.
+- [Breaking] `presets.dbMonitoring`: fail at render time in `daemonset` mode. Every node would query the same databases, and the daemonset config dropped all DB monitoring pipelines. Use `deployment` or `statefulset` mode.
+
 ### v0.0.86 / 2026-12-14
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.3
