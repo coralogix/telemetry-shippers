@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.402 / 2026-12-15
+
+- [Chore] Bump the coralogix-operator subchart from 2.24.1 to 2.25.0 ([release notes](https://github.com/coralogix/coralogix-operator/releases/tag/v2.25.0)).
+
 ### v0.0.401 / 2026-12-15
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.4
