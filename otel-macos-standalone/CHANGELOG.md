@@ -2,6 +2,14 @@
 
 ## otel-macos-standalone
 
+### v0.0.88 / 2026-12-15
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.0
+
+#### Changes from opentelemetry-collector 0.145.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.167.0.
+- [Feat] Upgrade Supervisor-based images to v0.22.0.
+
 ### v0.0.87 / 2026-12-15
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.4

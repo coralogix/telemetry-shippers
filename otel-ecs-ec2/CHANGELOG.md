@@ -1,5 +1,13 @@
 # Changelog
 
+### v0.0.84 / 2026-12-15
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.0`.
+
+#### Changes from opentelemetry-collector 0.145.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.167.0.
+- [Feat] Upgrade Supervisor-based images to v0.22.0.
+
 ### v0.0.83 / 2026-12-15
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.144.4`.
