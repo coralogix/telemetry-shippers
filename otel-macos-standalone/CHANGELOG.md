@@ -2,6 +2,18 @@
 
 ## otel-macos-standalone
 
+### v0.0.88 / 2026-12-15
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.1
+
+#### Changes from opentelemetry-collector 0.145.1:
+- [Breaking] Remove `presets.dbMonitoring.postgresql[].rdsLogs` and the RDS CloudWatch auto-explain pipeline. Configure RDS log collection through the separate CloudWatch integration. Its handling of auto-explain plans has not been verified. PostgreSQL/RDS metrics, activity, query events, SQL-based estimated plans, catalog, and AWS IAM authentication remain supported.
+- [Change] Route database activity and statement records with the `cx.source.integration.type` resource attribute and the standard Coralogix exporter. Catalog records continue to use metadata routing and preserve any existing integration type without adding one. Remove the database integration header; remove any manually configured copies when upgrading.
+
+#### Changes from opentelemetry-collector 0.145.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.167.0.
+- [Feat] Upgrade Supervisor-based images to v0.22.0.
+
 ### v0.0.87 / 2026-12-15
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.4
