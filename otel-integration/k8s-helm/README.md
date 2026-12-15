@@ -700,6 +700,9 @@ Enable this preset through the values above instead of adding a hand-written `re
 
 > [!WARNING]
 > Database monitoring is a beta feature. It may introduce breaking changes.
+> The instructions below describe collector chart `0.145.1`. This integration
+> currently pins collector chart `0.144.3`; the newer routing and removal of RDS log
+> polling apply only after the dependency is upgraded.
 
 Set `opentelemetry-db-monitoring.enabled: true` to deploy the dedicated PostgreSQL collector. The integration configures one replica with `Recreate` updates, no autoscaling, no OTLP listener, and a separate ServiceAccount. Upgrades cause a short collection gap. Keep one replica to avoid duplicate polling. Static targets do not need cluster-wide RBAC.
 
@@ -864,6 +867,20 @@ The collector does not run EXPLAIN itself. It calls the `otel.explain_top` and
 Plan events set `db.plan.source` to `statements` or `activity`. To turn plans off, set
 `queryPlans.enabled: false` on the target.
 
+**Other function names.** If the functions are installed under other names, set
+`queryPlans.topFunction` and `queryPlans.runningFunction` on the target. Each name
+must be a lowercase `schema.function` name using letters, digits, or underscores.
+Each function must take one `int` argument and return `(queryid bigint, query text,
+plan text)`. The monitoring role needs `USAGE` on the schema and `EXECUTE` on the
+functions. The install script creates the default `otel` functions; change a copy of
+the script or rename or move the functions after installation to use other names.
+
+```yaml
+queryPlans:
+  topFunction: dba.plan_top
+  runningFunction: dba.plan_running
+```
+
 ### AWS RDS and Aurora
 
 **IAM authentication.** Set the database user in `username` and the AWS region in
@@ -917,42 +934,23 @@ resourceAttributes:
   cloud.region: us-east-1
 ```
 
-**Actual plans from RDS logs.** Enable `rdsLogs` on a target to collect actual query
-plans from its CloudWatch PostgreSQL log group. The receiver reads JSON `auto_explain`
-plans with a query ID and applies the target's user exclusions.
-
-1. In the database parameter group, load [`auto_explain`](https://www.postgresql.org/docs/16/auto-explain.html) in the monitored application sessions (for example, add it to `shared_preload_libraries` without removing existing entries). Apply the parameter group changes and restart or reconnect as required for the preload settings.
-2. Configure a positive `auto_explain.log_min_duration` (for example, `500ms`), set `auto_explain.log_format = json` and `auto_explain.log_verbose = on`, and keep the `LOG` severity. Enable query ID computation with `compute_query_id = on` if it is not already active. JSON applies to the plan payload; it does not require PostgreSQL's `jsonlog` destination. `auto_explain.log_analyze` is optional and adds overhead; leave it off unless you need execution statistics.
-3. [Export the standard PostgreSQL logs to CloudWatch](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.Concepts.PostgreSQL.html). Verify that a qualifying query produces a `LOG: duration: … plan:` entry with a JSON plan containing a nonzero `Query Identifier`. The Collector skips plans without that ID. These logs do not use the SQL functions for estimated plans.
-4. Give the Collector's AWS identity `logs:FilterLogEvents` on the log group, then enable collection on the target:
-
-   ```yaml
-   # Settings on a PostgreSQL target
-   rdsLogs:
-     enabled: true
-   ```
-
-| Setting | Default |
-| --- | --- |
-| `rdsLogs.logGroup` | `/aws/rds/instance/<name>/postgresql`, where `name` is the target name. Set it if the RDS instance identifier differs from the target name, or for an Aurora cluster log group. |
-| `rdsLogs.region` | `auth.aws_iam.region`. Set it for a password-authenticated target. |
-| `rdsLogs.pollInterval` | `30s` |
-| `rdsLogs.initialLookback` | `1m` |
-| `rdsLogs.logStreams` | All streams. For an Aurora cluster log group, list the streams of the instances this target represents. |
-
-This pipeline exports plan events to the same destinations as query samples and top queries.
+**RDS logs.** Collector chart `0.145.1` removes `rdsLogs` and the built-in
+CloudWatch polling and plan extraction pipeline. Configure the separate CloudWatch
+integration to send RDS logs, including `auto_explain` output. Its handling of
+`auto_explain` plans has not been verified. SQL-based estimated plans remain available.
+Remove `rdsLogs` from target configuration when upgrading to `0.145.1`.
 
 ### Filtering users and databases
 
-- **Users.** By default, the preset filters out query events, activity snapshots, and RDS
-  plan logs for the target login, `otel`, `rdsadmin`, and `otel_catalog`. Set
+- **Users.** By default, the preset filters out query events and activity snapshots
+  for the target login, `otel`, `rdsadmin`, and `otel_catalog`. Set
   `excludeUsers` to replace the list, or `excludeUsers: []` to turn user filtering off.
-  The filter runs after collection, so those users can still count toward the receiver's
-  query limits.
+  Activity snapshots exclude these users in SQL. Query samples and top queries are
+  filtered after collection, so excluded users can still count toward receiver limits.
 - **Databases.** Set `excludeDatabases` to exclude logical databases from native metrics,
   top queries, native samples, and per-database table and schema receivers. The default
-  excludes `rdsadmin` for targets with an RDS endpoint, IAM database auth, RDS log
-  collection, or `cloud.platform: aws_rds`. Set `excludeDatabases: []` to clear it.
+  excludes `rdsadmin` for targets with an RDS endpoint, IAM database auth, or
+  `cloud.platform: aws_rds`. Set `excludeDatabases: []` to clear it.
 
 ### Catalog
 
@@ -970,10 +968,14 @@ Schemas from different databases remain separate, even when their definitions ma
   pipelines inherit their exporters, the chart removes pipelines without receivers or
   exporters. This keeps the DB pipelines and any collector self metrics without an
   unused OTLP receiver.
-- For each Coralogix destination, the preset sends query samples, top queries, and
-  plans to subsystem `postgresql-slow-queries`. It sends catalog events with application
-  `resource`, subsystem `catalog`, and the metadata ingress header. Other exporters
-  receive both kinds of events as logs.
+- Activity records carry `cx.source.integration.type` set to `db-activity`; query
+  samples, top queries, and SQL-based estimated plans carry `db-statements`. These
+  records share the configured log exporters and their queues.
+  The catalog pipeline preserves any existing integration type. For Coralogix, it sends
+  catalog events with application `resource`, subsystem `catalog`, and the metadata
+  ingress header. Other configured exporters receive catalog events as logs. Remove
+  manually configured `cx-source-integration-type: infra-monitoring-db` headers when
+  upgrading to collector chart `0.145.1`.
 - Query events use `event.name` and `postgresql.queryid`. Plan events carry the plan in
   `postgresql.query_plan`, with `db.plan.source`, `db.namespace`, and `db.query.text`.
   Top query events carry no plan. Sample events with SQLCommenter trace context include
