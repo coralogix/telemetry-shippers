@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.22.0 - 2026-12-14
+
+- [chore] Bump Supervisor to version 0.167.0.
+
 ## v0.21.1 - 2026-12-07
 
 - [change] Bump CDOT version to 0.5.19
