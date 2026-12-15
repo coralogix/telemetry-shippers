@@ -710,13 +710,13 @@ Configure targets under `opentelemetry-db-monitoring.presets.dbMonitoring.postgr
 
 ### Requirements
 
-| Feature | Needs |
-| --- | --- |
-| Metrics, top queries, catalog | `CONNECT` on each selected database and the `pg_monitor` role |
-| WAL size metric | `EXECUTE` on `pg_catalog.pg_ls_waldir()` |
-| Top queries | `pg_stat_statements` loaded on the server and created in `connectDatabase` |
-| Query samples and activity snapshots | PostgreSQL 14 or later |
-| Estimated plans | PostgreSQL 16 or later, `pg_stat_statements` created in each selected database, and the plan functions installed (step 2) |
+| Feature                              | Needs                                                                                                                     |
+|--------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| Metrics, top queries, catalog        | `CONNECT` on each selected database and the `pg_monitor` role                                                             |
+| WAL size metric                      | `EXECUTE` on `pg_catalog.pg_ls_waldir()`                                                                                  |
+| Top queries                          | `pg_stat_statements` loaded on the server and created in `connectDatabase`                                                |
+| Query samples and activity snapshots | PostgreSQL 14 or later                                                                                                    |
+| Estimated plans                      | PostgreSQL 16 or later, `pg_stat_statements` created in each selected database, and the plan functions installed (step 2) |
 
 A database administrator must grant these permissions. The chart does not change the
 database. See the [PostgreSQL receiver prerequisites](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/receiver/postgresqlreceiver/README.md).
@@ -753,11 +753,11 @@ once in each database listed in the target's `databases` (or in `connectDatabase
 psql -v owner=app -v monitor=otel -d orders -f postgresql-explain.sql
 ```
 
-| Variable | Required | Meaning |
-| --- | --- | --- |
-| `owner` | Yes | The role that owns the application tables. The functions plan as this role. |
-| `monitor` | Yes | The collector's login (the target's `username`). |
-| `schemas` | No | The schemas where the application finds unqualified table names, in `search_path` order. Default: `public`. Example: `-v schemas='shop, public'`. List only schemas that untrusted roles cannot create objects in. |
+| Variable  | Required | Meaning                                                                                                                                                                                                            |
+|-----------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `owner`   | Yes      | The role that owns the application tables. The functions plan as this role.                                                                                                                                        |
+| `monitor` | Yes      | The collector's login (the target's `username`).                                                                                                                                                                   |
+| `schemas` | No       | The schemas where the application finds unqualified table names, in `search_path` order. Default: `public`. Example: `-v schemas='shop, public'`. List only schemas that untrusted roles cannot create objects in. |
 
 Run the script as a role that is a member of `owner` and can grant `pg_read_all_stats`,
 for example a superuser. The script grants `pg_read_all_stats` to `owner`, so the
@@ -808,18 +808,18 @@ helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
 
 Configure schedules under `receivers` on each target.
 
-| Receiver setting | Collection | Default interval | Enabled by |
-| --- | --- | --- | --- |
-| `receivers.performance` | Native PostgreSQL metrics | `60s` | `metrics.enabled` (on by default) |
-| `receivers.health` | Connection counts and database health metrics | `60s` | `metrics.enabled` |
-| `receivers.tables` | Table metrics in each selected database | `5m` | `metrics.enabled` |
-| `receivers.querySamples` | Native query samples (up to 20 per run) | `60s` | `querySamples.enabled` |
-| `receivers.activitySnapshots` | Session snapshots from `pg_stat_activity` | `10s` | `activitySnapshots.enabled` |
-| `receivers.topQueries` | Up to 200 top queries per run | `60s` | `topQueries.enabled` |
-| `receivers.queryPlans` | Estimated plans of the 10 statements with the most total execution time in each selected database | `5m` | `queryPlans.enabled` |
-| `receivers.runningQueryPlans` | Estimated plans of up to 10 running statements in each selected database | `15s` | `queryPlans.enabled` |
-| `receivers.details` | Instance settings snapshot | `5m` | `catalog.enabled` |
-| `receivers.schema` | Schema snapshot in each selected database | `5m` | `catalog.enabled` |
+| Receiver setting              | Collection                                                                                        | Default interval | Enabled by                        |
+|-------------------------------|---------------------------------------------------------------------------------------------------|------------------|-----------------------------------|
+| `receivers.performance`       | Native PostgreSQL metrics                                                                         | `60s`            | `metrics.enabled` (on by default) |
+| `receivers.health`            | Connection counts and database health metrics                                                     | `60s`            | `metrics.enabled`                 |
+| `receivers.tables`            | Table metrics in each selected database                                                           | `5m`             | `metrics.enabled`                 |
+| `receivers.querySamples`      | Native query samples (up to 20 per run)                                                           | `60s`            | `querySamples.enabled`            |
+| `receivers.activitySnapshots` | Session snapshots from `pg_stat_activity`                                                         | `10s`            | `activitySnapshots.enabled`       |
+| `receivers.topQueries`        | Up to 200 top queries per run                                                                     | `60s`            | `topQueries.enabled`              |
+| `receivers.queryPlans`        | Estimated plans of the 10 statements with the most total execution time in each selected database | `5m`             | `queryPlans.enabled`              |
+| `receivers.runningQueryPlans` | Estimated plans of up to 10 running statements in each selected database                          | `15s`            | `queryPlans.enabled`              |
+| `receivers.details`           | Instance settings snapshot                                                                        | `5m`             | `catalog.enabled`                 |
+| `receivers.schema`            | Schema snapshot in each selected database                                                         | `5m`             | `catalog.enabled`                 |
 
 - Each receiver accepts `collectionInterval`, `initialDelay`, and `timeout`.
 - The target's `collectionInterval` overrides the defaults for performance, health,
@@ -870,8 +870,7 @@ Plan events set `db.plan.source` to `statements` or `activity`. To turn plans of
 **Other function names.** If the functions are installed under other names, set
 `queryPlans.topFunction` and `queryPlans.runningFunction` on the target. Each name
 must be a lowercase `schema.function` name using letters, digits, or underscores.
-Each function must take one `int` argument and return `(queryid bigint, query text,
-plan text)`. The monitoring role needs `USAGE` on the schema and `EXECUTE` on the
+Each function must take one `int` argument and return `(queryid bigint, query text, plan text)`. The monitoring role needs `USAGE` on the schema and `EXECUTE` on the
 functions. The install script creates the default `otel` functions; change a copy of
 the script or rename or move the functions after installation to use other names.
 
