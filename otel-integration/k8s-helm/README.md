@@ -700,8 +700,6 @@ Enable this preset through the values above instead of adding a hand-written `re
 
 > [!WARNING]
 > Database monitoring is a beta feature. It may introduce breaking changes.
-> The database routing and PostgreSQL server log collection described below require
-> `otel-integration` chart `0.0.405` or later, which includes collector chart `0.145.2`.
 
 Set `opentelemetry-db-monitoring.enabled: true` to deploy the dedicated PostgreSQL collector. The integration configures one replica with `Recreate` updates, no autoscaling, no OTLP listener, and a separate ServiceAccount. Upgrades cause a short collection gap. Keep one replica to avoid duplicate polling. Static targets do not need cluster-wide RBAC.
 
@@ -1004,11 +1002,11 @@ resourceAttributes:
   cloud.region: us-east-1
 ```
 
-**RDS logs.** Collector chart `0.145.1` removes `rdsLogs` and the built-in
+**RDS logs.** The database monitoring preset does not include `rdsLogs` or a built-in
 CloudWatch polling and plan extraction pipeline. Configure the separate CloudWatch
 integration to send RDS logs, including `auto_explain` output. Its handling of
 `auto_explain` plans has not been verified. SQL-based estimated plans remain available.
-Remove `rdsLogs` from target configuration when upgrading to `0.145.1`.
+Remove `rdsLogs` from target configuration when upgrading.
 
 ### Filtering users and databases
 
@@ -1045,7 +1043,7 @@ Schemas from different databases remain separate, even when their definitions ma
   catalog events with application `resource`, subsystem `catalog`, and the metadata
   ingress header. Other configured exporters receive catalog events as logs. Remove
   manually configured `cx-source-integration-type: infra-monitoring-db` headers when
-  upgrading to collector chart `0.145.1`.
+  upgrading.
 - Query events use `event.name` and `postgresql.queryid`. Plan events carry the plan in
   `postgresql.query_plan`, with `db.plan.source`, `db.namespace`, and `db.query.text`.
   Top query events carry no plan. Sample events with SQLCommenter trace context include
