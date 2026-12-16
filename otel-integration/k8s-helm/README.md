@@ -770,15 +770,11 @@ Set the metadata for where the database runs:
 - **Kubernetes:** To link the database to its workload, set `k8s.cluster.name`,
   `k8s.namespace.name`, and the appropriate workload name, such as
   `k8s.statefulset.name` or `k8s.deployment.name`, under `resourceAttributes`.
-- **RDS or Aurora:** Set `instanceId` to the RDS DB identifier so the catalog's
-  `db.instance.id` and the other database signals use the same identifier. The preset
-  sets `cloud.platform: aws_rds` for detected RDS targets; set it under
-  `resourceAttributes` if the target is not detected. To merge the database with the
-  AWS-scanned instance, also set `cloud.account.id` and ensure that `cloud.region`
-  matches the instance's region. The preset can derive the region from an RDS endpoint
-  with IAM authentication; otherwise, set it under `resourceAttributes`. The platform
-  attribute prevents a second identifier-only database from appearing if account or
-  region is missing. See [AWS RDS and Aurora](#aws-rds-and-aurora).
+- **RDS or Aurora:** Set `instanceId` to the RDS DB identifier. To link the database
+  with the AWS scan, set `cloud.account.id` under `resourceAttributes`. Also set
+  `cloud.region` there if you use password authentication or a custom DNS name. If you
+  use both password authentication and a custom DNS name, set `cloud.platform: aws_rds`
+  too. See [AWS RDS and Aurora](#aws-rds-and-aurora).
 
 ```sh
 helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
