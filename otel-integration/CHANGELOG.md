@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.405 / 2026-12-16
+
+- [Fix] Configure IPv6 endpoints for the gateway when using `ipv6-values.yaml`.
+
 ### v0.0.404 / 2026-12-15
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.2

@@ -14,6 +14,13 @@ opentelemetry-cluster-collector:
       health_check:
         endpoint: "[${env:MY_POD_IP}]:13133"
 
+opentelemetry-gateway:
+  networkMode: ipv6
+  config:
+    extensions:
+      health_check:
+        endpoint: "[${env:MY_POD_IP}]:13133"
+
 opentelemetry-ebpf-profiler:
   networkMode: ipv6
   presets:

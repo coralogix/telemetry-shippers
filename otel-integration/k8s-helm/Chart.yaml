@@ -1,7 +1,7 @@
 apiVersion: v2
 name: otel-integration
 description: OpenTelemetry Integration
-version: 0.0.404
+version: 0.0.405
 keywords:
   - OpenTelemetry Collector
   - OpenTelemetry Agent
