@@ -765,6 +765,19 @@ script again. If you skip this step, the collector sends no estimated plans and 
 
 **Step 4. Configure and deploy the integration.** Start with [values-db-monitoring.yaml](values-db-monitoring.yaml). Update the target host, login, `instanceId`, and monitored databases, and remove or replace the sample `resourceAttributes`. The example preserves the `coralogix-keys` Secret reference for export. Helm replaces the `extraEnvs` list, so preserve that reference when adding a database password reference.
 
+Set the metadata for where the database runs:
+
+- **Kubernetes:** To link the database to its workload, set `k8s.cluster.name`,
+  `k8s.namespace.name`, and the appropriate workload name, such as
+  `k8s.statefulset.name` or `k8s.deployment.name`, under `resourceAttributes`.
+- **RDS or Aurora:** Set the database's `cloud.account.id` under `resourceAttributes`.
+  Ensure that `cloud.platform: aws_rds` and the matching `cloud.region` are set,
+  either by the preset or under `resourceAttributes`. The catalog's `db.instance.id` must be the RDS DB
+  identifier to merge with the AWS-scanned instance. Set `instanceId` to that
+  identifier when it is used as the fallback. `cloud.platform: aws_rds` prevents a
+  second identifier-only database from appearing if account or region is missing.
+  See [AWS RDS and Aurora](#aws-rds-and-aurora) for detection and fallback details.
+
 ```sh
 helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
   --namespace <namespace> \
