@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.406 / 2026-12-16
+
+- [Chore] Update Windows collector image to v0.167.0.
+
 ### v0.0.405 / 2026-12-16
 
 - [Fix] Configure IPv6 endpoints for the gateway when using `ipv6-values.yaml`.
