@@ -743,7 +743,7 @@ For RDS or Aurora with IAM authentication, also grant `rds_iam` to the role. See
 [AWS RDS and Aurora](#aws-rds-and-aurora).
 
 **Step 2. Install the plan functions (optional).** Estimated plans are on by default.
-To get them, run [`postgresql-explain.sql`](https://github.com/coralogix/opentelemetry-helm-charts/blob/d56a18466f5b6ef7afcb94e46eb3eace0b54f136/charts/opentelemetry-collector/config/db-monitoring/postgresql-explain.sql)
+To get them, run [`postgresql-explain.sql`](https://github.com/coralogix/opentelemetry-helm-charts/blob/main/charts/opentelemetry-collector/config/db-monitoring/postgresql-explain.sql)
 once in each database listed in the target's `databases` (or in `connectDatabase` if omitted). Helm does not run the script:
 
 ```bash
