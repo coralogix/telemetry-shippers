@@ -770,13 +770,15 @@ Set the metadata for where the database runs:
 - **Kubernetes:** To link the database to its workload, set `k8s.cluster.name`,
   `k8s.namespace.name`, and the appropriate workload name, such as
   `k8s.statefulset.name` or `k8s.deployment.name`, under `resourceAttributes`.
-- **RDS or Aurora:** Set the database's `cloud.account.id` under `resourceAttributes`.
-  Ensure that `cloud.platform: aws_rds` and the matching `cloud.region` are set,
-  either by the preset or under `resourceAttributes`. The catalog's `db.instance.id` must be the RDS DB
-  identifier to merge with the AWS-scanned instance. Set `instanceId` to that
-  identifier when it is used as the fallback. `cloud.platform: aws_rds` prevents a
-  second identifier-only database from appearing if account or region is missing.
-  See [AWS RDS and Aurora](#aws-rds-and-aurora) for detection and fallback details.
+- **RDS or Aurora:** Set `instanceId` to the RDS DB identifier so the catalog's
+  `db.instance.id` and the other database signals use the same identifier. The preset
+  sets `cloud.platform: aws_rds` for detected RDS targets; set it under
+  `resourceAttributes` if the target is not detected. To merge the database with the
+  AWS-scanned instance, also set `cloud.account.id` and ensure that `cloud.region`
+  matches the instance's region. The preset can derive the region from an RDS endpoint
+  with IAM authentication; otherwise, set it under `resourceAttributes`. The platform
+  attribute prevents a second identifier-only database from appearing if account or
+  region is missing. See [AWS RDS and Aurora](#aws-rds-and-aurora).
 
 ```sh
 helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
@@ -971,34 +973,41 @@ identity `rds-db:connect`, and grant the database user `rds_iam`. See the
 
 **Inventory metadata.** To merge a database with the instance found by the AWS scan,
 the catalog's `db.instance.id` must be the RDS DB identifier, and the telemetry must
-include the matching `cloud.account.id` and `cloud.region`. Set
-`cloud.platform: aws_rds` as well: if account or region is missing, it prevents a
-second database identified only by the identifier from appearing. Supply account and,
-where needed, region through `resourceAttributes`. For detected RDS or Aurora targets,
-the preset defaults `cloud.provider` to `aws` and `cloud.platform` to `aws_rds`.
+include the matching `cloud.account.id` and `cloud.region`. `cloud.platform: aws_rds`
+prevents a second database identified only by the identifier from appearing if account
+or region is missing. The preset defaults `cloud.provider` to `aws` and `cloud.platform`
+to `aws_rds` when the target uses IAM authentication, has an RDS endpoint, or explicitly
+sets `cloud.platform: aws_rds`. Otherwise, set `cloud.platform` under
+`resourceAttributes`. Set `cloud.account.id` there for AWS inventory merging; the preset
+does not infer the account. Set `cloud.region` there when the preset cannot derive it.
 For `auth.aws_iam` targets with an RDS endpoint, all of the target's telemetry also gets:
 
 - `cloud.region` from the endpoint;
 - `aws.rds.db_instance_identifier` from an instance endpoint, or
   `aws.rds.db_cluster_identifier` from a cluster writer or reader endpoint.
 
-Proxy and custom endpoints give only the region. `resourceAttributes` override these values.
+An RDS proxy endpoint supplies the region but not an instance or cluster identifier.
+A custom DNS name does not supply these values. `resourceAttributes` override them.
 
-**Catalog identity.** For `auth.aws_iam` targets, the catalog derives these values:
+**Catalog identity.** The catalog uses these identity values:
 
-- **Catalog IDs.** Direct RDS and Aurora instance endpoints supply the ID for both
-  `db.instance.id` and `db.schema.instance.id`. Other targets, including cluster
-  and proxy endpoints, use `instanceId` for both fields. Set `instanceId` to the
-  RDS DB identifier when it is used as the fallback.
-- **AWS instance ID.** `aws.rds.db_instance_identifier` comes from
+- **Catalog IDs.** With IAM authentication, a direct RDS or Aurora instance endpoint
+  supplies the ID for both `db.instance.id` and `db.schema.instance.id`. Other targets,
+  including password-authenticated, cluster, proxy, and custom endpoint targets, use
+  `instanceId` for both fields. Set `instanceId` to the RDS DB identifier in all
+  cases: metrics and other database signals use it even when the catalog derives an ID
+  from a direct IAM endpoint. `db.instance.id` is a catalog entity ID, so configure it
+  through the endpoint or `instanceId`, not as a target `resourceAttributes` field.
+- **AWS instance ID.** With IAM authentication, `aws.rds.db_instance_identifier` comes from
   `aurora_db_instance_identifier()` or `rds_tools.db_instance_identifier()`. On
   standard RDS, the lookup needs `rds_tools` 1.2 or later and permission to call
   the function. A direct AWS instance endpoint supplies the fallback ID.
-- **Region.** `cloud.region` comes from Aurora replication data when it gives one
-  region for the connected instance. A regional AWS endpoint supplies the fallback.
+- **Region.** With IAM authentication, `cloud.region` comes from Aurora replication
+  data when it gives one region for the connected instance. A regional AWS endpoint
+  supplies the fallback.
 
-The catalog uses the same discovered region on `db.instance` and `db.schema`, and
-reports the discovered AWS instance ID on `db.instance`. For example, when `host` is a
+When available, the catalog uses the same discovered region on `db.instance` and
+`db.schema`, and reports the discovered AWS instance ID on `db.instance`. For example, when `host` is a
 custom DNS name instead of an RDS endpoint, set the identifier and fallback cloud
 attributes explicitly:
 
