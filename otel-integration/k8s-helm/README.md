@@ -700,9 +700,8 @@ Enable this preset through the values above instead of adding a hand-written `re
 
 > [!WARNING]
 > Database monitoring is a beta feature. It may introduce breaking changes.
-> The instructions below describe collector chart `0.145.1`. This integration
-> currently pins collector chart `0.144.3`; the newer routing and removal of RDS log
-> polling apply only after the dependency is upgraded.
+> The database routing and PostgreSQL server log collection described below require
+> `otel-integration` chart `0.0.405` or later, which includes collector chart `0.145.2`.
 
 Set `opentelemetry-db-monitoring.enabled: true` to deploy the dedicated PostgreSQL collector. The integration configures one replica with `Recreate` updates, no autoscaling, no OTLP listener, and a separate ServiceAccount. Upgrades cause a short collection gap. Keep one replica to avoid duplicate polling. Static targets do not need cluster-wide RBAC.
 
@@ -879,6 +878,78 @@ queryPlans:
   topFunction: dba.plan_top
   runningFunction: dba.plan_running
 ```
+
+### PostgreSQL server logs in Kubernetes
+
+The agent can collect PostgreSQL server logs from annotated Kubernetes pods. This is
+separate from the database monitoring collector and is disabled by default. Enable it
+and set the cluster name in your integration values:
+
+```yaml
+global:
+  clusterName: production
+opentelemetry-agent:
+  presets:
+    logsCollection:
+      enabled: true
+      postgresql:
+        enabled: true
+```
+
+Configure PostgreSQL to write to container stderr with the supported prefix. Changing
+`logging_collector` requires a database restart.
+
+```ini
+logging_collector = off
+log_destination = 'stderr'
+log_line_prefix = '%m [%p] %e %q%u@%d %Q '
+compute_query_id = on
+```
+
+Add the annotation to the PostgreSQL workload's pod template:
+
+```yaml
+spec:
+  template:
+    metadata:
+      annotations:
+        coralogix.com/db-monitoring: postgresql
+```
+
+The annotation routes stderr from every container in that pod, including sidecars, to
+the PostgreSQL pipeline. The built-in multiline rule combines records from containers
+named `postgres`. For another container name or first-line pattern, add a scoped rule
+under `opentelemetry-agent.presets.logsCollection.multilineConfigs`:
+
+```yaml
+opentelemetry-agent:
+  presets:
+    logsCollection:
+      multilineConfigs:
+        - namespaceName:
+            value: databases
+          containerName:
+            value: db
+          stream: stderr
+          firstEntryRegex: '^\d{4}-\d{2}-\d{2} .* \[\d+\] '
+```
+
+The pipeline preserves each recombined log body, parses severity, SQLSTATE and query ID
+when the prefix matches, and sets `cx.source.integration.type: db-logs`. For a
+StatefulSet, it sets `cx.db.instance.id` to `<cluster>/<namespace>/<statefulset>` when
+those attributes are available. Use that same value for the corresponding database
+monitoring target's `instanceId` so the signals identify the same instance.
+
+To include execution plans in server logs, configure PostgreSQL's
+[`auto_explain`](https://www.postgresql.org/docs/16/auto-explain.html) separately: load
+it into the monitored sessions and set a nonnegative `auto_explain.log_min_duration`,
+for example `500ms`. Set `auto_explain.log_format = json` for JSON plans.
+`auto_explain.log_analyze` adds execution statistics and overhead; enable it only when
+needed. Server log collection does not use the SQL functions for estimated plans.
+
+Use `maxRecombineLogSize` and `maxBatchSize` under `presets.logsCollection` to tune
+multiline recombination. A Coralogix EU2 test returned large plan records truncated to
+32,000 bytes even though the Collector sent the full plans.
 
 ### AWS RDS and Aurora
 
