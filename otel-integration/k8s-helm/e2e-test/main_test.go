@@ -57,7 +57,7 @@ var (
 )
 
 func TestE2E_Agent(t *testing.T) {
-	scenario := getAgentScenario(t)
+	scenario := getAgentScenario(t, expectedMetrics)
 
 	if isWindowsE2EEnvironment() {
 		requireWindowsAgentMetrics(t, scenario)
@@ -69,7 +69,9 @@ func TestE2E_Agent(t *testing.T) {
 	checkTracesAttributes(t, scenario.traces, scenario.testID, scenario.namespace)
 }
 
-func getAgentScenario(t *testing.T) agentScenarioResult {
+// getAgentScenario collects the agent telemetry once and caches it. Each test passes the
+// metrics its chart values emit, because the span metrics values enable fewer presets.
+func getAgentScenario(t *testing.T, requiredMetrics map[string]bool) agentScenarioResult {
 	t.Helper()
 
 	agentScenarioMu.Lock()
@@ -79,12 +81,12 @@ func getAgentScenario(t *testing.T) agentScenarioResult {
 		return *cachedAgentScenario
 	}
 
-	scenario := collectAgentScenario(t)
+	scenario := collectAgentScenario(t, requiredMetrics)
 	cachedAgentScenario = &scenario
 	return scenario
 }
 
-func collectAgentScenario(t *testing.T) agentScenarioResult {
+func collectAgentScenario(t *testing.T, requiredMetrics map[string]bool) agentScenarioResult {
 	t.Helper()
 
 	requireHostEndpoint(t)
@@ -172,6 +174,7 @@ func collectAgentScenario(t *testing.T) agentScenarioResult {
 	waitForLogs(t, 1, logsConsumer)
 	waitForTraces(t, 10, tracesConsumer)
 	waitForMetrics(t, 20, metricsConsumer)
+	waitForExpectedMetrics(t, metricsConsumer, requiredMetrics)
 
 	return agentScenarioResult{
 		logs:             cloneLogs(logsConsumer.AllLogs()),
@@ -181,6 +184,24 @@ func collectAgentScenario(t *testing.T) agentScenarioResult {
 		testID:           testID,
 		windowsNodeNames: windowsNodeNames,
 	}
+}
+
+// waitForExpectedMetrics waits until every name in required is received.
+// The span pipeline's own metrics can arrive after the first metric batches.
+func waitForExpectedMetrics(t *testing.T, mc *consumertest.MetricsSink, required map[string]bool) {
+	t.Helper()
+
+	require.Eventually(t, func() bool {
+		received := mc.AllMetrics()
+		var missing []string
+		for name, found := range required {
+			if !found && !collectorMetricExists(received, name) {
+				missing = append(missing, name)
+			}
+		}
+		t.Logf("Waiting for expected metrics: %d missing %v", len(missing), missing)
+		return len(missing) == 0
+	}, 5*time.Minute, 2*time.Second, "expected metrics were not received")
 }
 
 func collectWindowsAgentScenario(t *testing.T, windowsNodeNames map[string]struct{}) agentScenarioResult {

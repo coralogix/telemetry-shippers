@@ -58,6 +58,7 @@ render_case() {
   local output_file="$3"
 
   helm template "$RELEASE_NAME" "$CHART_DIR" \
+    --namespace default \
     -f "${CHART_DIR}/values.yaml" \
     -f "${CHART_DIR}/${values_file}" \
     --set-string "global.domain=${DOMAIN}" \

@@ -40,7 +40,7 @@ var (
 // TestE2E_SpanMetrics_RegularMetrics ensures we keep emitting the same shape of span metrics
 // (resource attributes, status.code OTTL shims, ms units) across collector/chart upgrades.
 func TestE2E_SpanMetrics_RegularMetrics(t *testing.T) {
-	scenario := getAgentScenario(t)
+	scenario := getAgentScenario(t, nil)
 	require.NotEmpty(t, scenario.metrics, "Expected to receive metrics from span metrics connector")
 
 	validateSpanMetricCase(t, scenario, spanMetricValidationCase{
@@ -53,7 +53,7 @@ func TestE2E_SpanMetrics_RegularMetrics(t *testing.T) {
 
 // TestE2E_SpanMetrics_DatabaseMetrics ensures db span metrics retain the expected shape between releases.
 func TestE2E_SpanMetrics_DatabaseMetrics(t *testing.T) {
-	scenario := getAgentScenario(t)
+	scenario := getAgentScenario(t, nil)
 	require.NotEmpty(t, scenario.metrics, "Expected to receive metrics from span metrics connector")
 
 	validateSpanMetricCase(t, scenario, spanMetricValidationCase{
@@ -68,7 +68,7 @@ func TestE2E_SpanMetrics_DatabaseMetrics(t *testing.T) {
 // TestE2E_SpanMetrics_CompactMetrics ensures the compact span metrics pipeline preserves status.code shims
 // and millisecond duration units across upgrades.
 func TestE2E_SpanMetrics_CompactMetrics(t *testing.T) {
-	scenario := getAgentScenario(t)
+	scenario := getAgentScenario(t, nil)
 	require.NotEmpty(t, scenario.metrics, "Expected to receive metrics from span metrics connector")
 
 	validateSpanMetricCase(t, scenario, spanMetricValidationCase{
@@ -82,7 +82,7 @@ func TestE2E_SpanMetrics_CompactMetrics(t *testing.T) {
 // TestE2E_SpanMetrics_DatabaseCompactMetrics validates the db_compact pipeline keeps exporting the
 // reduced attribute set plus status.code restored by transform/spanmetrics.
 func TestE2E_SpanMetrics_DatabaseCompactMetrics(t *testing.T) {
-	scenario := getAgentScenario(t)
+	scenario := getAgentScenario(t, nil)
 	require.NotEmpty(t, scenario.metrics, "Expected to receive metrics from span metrics connector")
 
 	validateSpanMetricCase(t, scenario, spanMetricValidationCase{

@@ -1,5 +1,65 @@
 # Changelog
 
+### v0.0.86 / 2026-12-17
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.4`.
+
+#### Changes from opentelemetry-collector 0.145.4:
+- [Docs] Include the client host in the recommended PostgreSQL log prefix and document how to enable successful login logs.
+
+#### Changes from opentelemetry-collector 0.145.3:
+- [Feat] `presets.dbMonitoring.postgresql[].instanceId` also accepts a structured identity that enables exactly one of `aws` (from `arn`, `endpoint`, or `attributes`) or `kubernetes` (cluster, namespace, and a StatefulSet, Deployment, or DaemonSet name, with fallbacks to the chart's cluster name and the host's service DNS name). The preset derives `cx.db.instance.id` and the matching resource attributes, so targets no longer need to repeat them in `resourceAttributes`. String values keep working unchanged.
+- [Fix] `presets.logsCollection.postgresql`: build `cx.db.instance.id` from any owning workload (StatefulSet, Deployment, or DaemonSet) instead of StatefulSets only.
+
+### v0.0.85 / 2026-12-15
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.2`.
+
+#### Changes from opentelemetry-collector 0.145.2:
+- [Feat] Add `presets.logsCollection.postgresql.enabled` to recombine multiline PostgreSQL server logs and route opted-in pods' stderr with the `cx.source.integration.type: db-logs` resource attribute.
+
+### v0.0.84 / 2026-12-15
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.1`.
+
+#### Changes from opentelemetry-collector 0.145.1:
+- [Breaking] Remove `presets.dbMonitoring.postgresql[].rdsLogs` and the RDS CloudWatch auto-explain pipeline. Configure RDS log collection through the separate CloudWatch integration. Its handling of auto-explain plans has not been verified. PostgreSQL/RDS metrics, activity, query events, SQL-based estimated plans, catalog, and AWS IAM authentication remain supported.
+- [Change] Route database activity and statement records with the `cx.source.integration.type` resource attribute and the standard Coralogix exporter. Catalog records continue to use metadata routing and preserve any existing integration type without adding one. Remove the database integration header; remove any manually configured copies when upgrading.
+
+#### Changes from opentelemetry-collector 0.145.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.167.0.
+- [Feat] Upgrade Supervisor-based images to v0.22.0.
+
+### v0.0.83 / 2026-12-15
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.144.4`.
+
+#### Changes from opentelemetry-collector 0.144.4:
+- [Change] `presets.dbMonitoring.postgresql`: each target now has small ingest pipelines that tag the target and forward to one shared pipeline per kind (metrics, queries, activity, plans, catalog) through `forward` connectors: `forward/db_monitoring_postgresql` carries metrics and query logs, and `forward/db_monitoring_postgresql_<kind>` carries activity, plans and catalog. The shared processors (semconv, prepare, redaction, cleanup) run once for all targets instead of once per target. RDS plans keep their own pipeline.
+- [Change] `presets.dbMonitoring.postgresql`: the activity query now skips the excluded users (`excludeUsers`, or the collector login, `otel`, `rdsadmin` and `otel_catalog` by default) in SQL. Sessions with no user, such as autovacuum workers, are kept. The `own_queries` filter processor now only runs on query samples, top queries and RDS logs, and plans no longer go through it.
+- [Feat] `presets.dbMonitoring.postgresql[].queryPlans`: add `topFunction` and `runningFunction` to call plan functions installed under other names. They take lowercase `schema.function` names and default to `otel.explain_top` and `otel.explain_running`. The plan queries now quote the schema and function names.
+- [Feat] Add the `db-monitoring-receivers` example. It sets `collectionInterval`, `initialDelay`, and `timeout` for every PostgreSQL receiver, and overrides native receiver options through `config`.
+- [Breaking] `presets.dbMonitoring`: fail at render time in `daemonset` mode. Every node would query the same databases, and the daemonset config dropped all DB monitoring pipelines. Use `deployment` or `statefulset` mode.
+
+### v0.0.82 / 2026-12-14
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.144.3`.
+
+#### Changes from opentelemetry-collector 0.144.3:
+- [Breaking] `presets.dbMonitoring`: remove MySQL support. `presets.dbMonitoring.mysql` is no longer accepted; only PostgreSQL targets are supported. The separate `presets.mysql` preset is unchanged.
+
+### v0.0.81 / 2026-12-11
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.144.2`.
+
+#### Changes from opentelemetry-collector 0.144.2:
+- [Feat] Add opt-in `presets.clusterMetrics.containerStatusReason.enabled` to collect `k8s.container.status.reason`. It is disabled by default and emits nine reason series per container.
+
+#### Changes from opentelemetry-collector 0.144.1:
+- [Change] `presets.dbMonitoring.postgresql[].queryPlans`: collect PostgreSQL estimated plans through the `otel.explain_top` and `otel.explain_running` functions, shipped in `config/db-monitoring/postgresql-explain.sql` (PostgreSQL 16 or later). The functions plan as the table owner, so the monitoring role needs only `pg_monitor`. The script grants `pg_read_all_stats` to the table owner. The functions skip statements of the collector login and of every role it can switch to, and skip statements on locked tables. Like the receiver, they repair `EXTRACT($1 FROM x)` and typed literals such as `interval $1` before planning. Quoted values in plans are masked. Set `schemas` when installing to plan statements that use unqualified names outside `public`. Plans are not linked to traces, because `pg_stat_statements` keeps only the first execution's text. Plans are `db.server.query_plan` events with `db.plan.source` set to `statements` or `activity`, sent through the slow queries exporter. The collector calls a function only when it is installed and the login can run it, so a missing function gives no plans and no errors. On by default: plans appear once a DBA installs the functions.
+- [Change] `presets.dbMonitoring`: for `auth.aws_iam` targets with an RDS endpoint, add `cloud.region` and `aws.rds.db_instance_identifier` (instance endpoints) or `aws.rds.db_cluster_identifier` (cluster writer and reader endpoints) to all of the target's telemetry, parsed from the endpoint. `resourceAttributes` override them.
+- [Breaking] Stop the PostgreSQL receiver's own EXPLAIN for top queries and remove `topQueries.planCacheTTL` for PostgreSQL targets.
+
 ### v0.0.80 / 2026-12-08
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.144.0`.
