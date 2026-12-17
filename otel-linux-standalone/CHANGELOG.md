@@ -2,6 +2,14 @@
 
 ## otel-linux-standalone
 
+### v0.0.90 / 2026-12-17
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.3
+
+#### Changes from opentelemetry-collector 0.145.3:
+- [Feat] `presets.dbMonitoring.postgresql[].instanceId` also accepts a structured identity that enables exactly one of `aws` (from `arn`, `endpoint`, or `attributes`) or `kubernetes` (cluster, namespace, and a StatefulSet, Deployment, or DaemonSet name, with fallbacks to the chart's cluster name and the host's service DNS name). The preset derives `cx.db.instance.id` and the matching resource attributes, so targets no longer need to repeat them in `resourceAttributes`. String values keep working unchanged.
+- [Fix] `presets.logsCollection.postgresql`: build `cx.db.instance.id` from any owning workload (StatefulSet, Deployment, or DaemonSet) instead of StatefulSets only.
+
 ### v0.0.89 / 2026-12-15
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.2
