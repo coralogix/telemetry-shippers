@@ -40,7 +40,9 @@ jobs:
 
           HIGHEST=$(printf '%s\n%s\n%s\n' "$LINUX" "$WIN" "$MAC" | sort -V | tail -1)
           echo "Syncing all standalone charts to $HIGHEST"
-          SOURCE=$(for c in otel-linux-standalone otel-windows-standalone otel-macos-standalone; do [ "$(yq '.version' "$c/Chart.yaml")" = "$HIGHEST" ] && echo "$c"; done | head -1)
+          for SOURCE in otel-linux-standalone otel-windows-standalone otel-macos-standalone; do
+            if [ "$(yq '.version' "$SOURCE/Chart.yaml")" = "$HIGHEST" ]; then break; fi
+          done
           for chart in otel-linux-standalone otel-windows-standalone otel-macos-standalone; do
             # Only charts raised here get an "Align" entry. Charts already at $HIGHEST carry the
             # real change and need their own notes, which the version check enforces.
