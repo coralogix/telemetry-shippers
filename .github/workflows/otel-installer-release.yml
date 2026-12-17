@@ -50,6 +50,8 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           NOTES=$(.github/scripts/changelog-notes.sh otel-installer/CHANGELOG.md "$VERSION")
+          # Nest the CHANGELOG's "### Added/Fixed" headings under the release's "### Changes".
+          NOTES=$(sed -E 's/^### /#### /' <<<"$NOTES")
           {
             echo 'content<<EOF'
             echo "$NOTES"
