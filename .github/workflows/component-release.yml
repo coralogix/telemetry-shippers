@@ -26,6 +26,14 @@ on:
         description: Markdown appended after the changelog notes
         type: string
         default: ''
+      helm_repo:
+        description: Helm repo URL; when set, the release is only created if the chart version is published there
+        type: string
+        default: ''
+      chart:
+        description: Chart name in the Helm repo, when it differs from component
+        type: string
+        default: ''
   # Retry path: after fixing a CHANGELOG on master, run manually to publish a missed release.
   workflow_dispatch:
     inputs:
@@ -48,6 +56,14 @@ on:
         description: Markdown appended after the changelog notes
         type: string
         default: ''
+      helm_repo:
+        description: Helm repo URL for other components; Coralogix charts (otel-integration, otel-*-standalone) always use the public Coralogix Helm repo
+        type: string
+        default: ''
+      chart:
+        description: Chart name in the Helm repo, when it differs from component
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -66,10 +82,35 @@ jobs:
           VERSION: ${{ inputs.version }}
           CHANGELOG: ${{ inputs.changelog }}
           FOOTER: ${{ inputs.footer }}
+          HELM_REPO: ${{ inputs.helm_repo }}
+          COMPONENT: ${{ inputs.component }}
+          CHART: ${{ inputs.chart || inputs.component }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "$TAG already released, skipping"
             exit 0
+          fi
+
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            case "$COMPONENT" in
+              otel-integration|otel-*-standalone) HELM_REPO=https://cgx.jfrog.io/artifactory/coralogix-charts-virtual ;;
+            esac
+          fi
+
+          if [ -n "$HELM_REPO" ]; then
+            # Retry: the repo index can lag behind a fresh upload. Run outside the checkout,
+            # where a local folder named like the chart would shadow it.
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if metadata=$(cd "$RUNNER_TEMP" && helm show chart "$CHART" --repo "$HELM_REPO" --version "$VERSION" 2>/dev/null) &&
+                 [ "$(yq -r '.version' <<<"$metadata")" = "$VERSION" ]; then
+                break
+              fi
+              if [ "$i" = 10 ]; then
+                echo "::error::$CHART $VERSION is not published in $HELM_REPO"
+                exit 1
+              fi
+              sleep 30
+            done
           fi
 
           .github/scripts/changelog-notes.sh "$CHANGELOG" "$VERSION" > notes.md

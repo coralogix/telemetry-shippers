@@ -69,6 +69,7 @@ jobs:
       title: OTel Integration Helm Chart
       version: ${{ needs.build.outputs.version }}
       changelog: otel-integration/CHANGELOG.md
+      helm_repo: https://cgx.jfrog.io/artifactory/coralogix-charts-virtual
       footer: |
         ### Install
 

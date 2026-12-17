@@ -65,7 +65,7 @@ func TestParseMarkdownUnknownTag(t *testing.T) {
 func TestParseMarkdownRejectsTicketID(t *testing.T) {
 	for _, input := range []string{
 		"### v1.2.3 / 2026-02-10\n- [Fix] Handle plain string bodies (CDS-2869)\n",
-		"### v1.2.3 / 2026-02-10\n- [Fix] Parent\n  - Child CX-41498\n",
+		"### v1.2.3 / 2026-02-10\n- [Fix] Parent\n  - Child INFOSEC-41498\n",
 		"### v1.2.3 / 2026-02-10\n- [Fix] Parent\n\nSee CX-12345 for context.\n",
 	} {
 		_, err := parseMarkdown(strings.NewReader(input))

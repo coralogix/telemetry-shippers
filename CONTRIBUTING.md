@@ -105,7 +105,7 @@ Component changelogs are published as the GitHub Release notes, so write them fo
 
 - Say what changed for the user and what they need to do, in plain words.
 - Use `[Breaking]`, `[Feat]`, `[Fix]`, `[Change]` or `[Chore]`. Point breaking changes to the migration steps (for example `UPGRADING.md`).
-- No internal ticket IDs, customer names, internal links or internal repository names. CI rejects Jira IDs such as `CX-123`.
+- No internal ticket IDs, customer names, internal links or internal repository names. CI rejects internal Jira IDs such as `CX-123` or `INFOSEC-123`.
 
 ## Standalone chart versioning (linux / windows / macos)
 

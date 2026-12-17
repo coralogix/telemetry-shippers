@@ -22,6 +22,18 @@ jobs:
         key: mdoxcache
     - run: make check-docs
 
+  installer-changelog-ticket-ids:
+    runs-on: ubuntu-latest
+    name: Check installer changelog for internal ticket IDs
+    steps:
+    - uses: actions/checkout@v4
+    # helmlog cannot parse this changelog's format; same rule as cmd/helmlog ticketIDPattern.
+    - run: |
+        if grep -nE '\b(CX|CDS|ES|INFOSEC)-[0-9]+\b' otel-installer/CHANGELOG.md; then
+          echo "::error::Internal ticket IDs must not appear in otel-installer/CHANGELOG.md"
+          exit 1
+        fi
+
   validate-otel-changelog-format:
     runs-on: ubuntu-latest
     name: Validate OTEL changelog format
