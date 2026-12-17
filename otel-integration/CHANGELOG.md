@@ -2,6 +2,17 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.408 / 2026-12-17
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.4
+
+#### Changes from opentelemetry-collector 0.145.4:
+- [Docs] Include the client host in the recommended PostgreSQL log prefix and document how to enable successful login logs.
+
+#### Changes from opentelemetry-collector 0.145.3:
+- [Feat] `presets.dbMonitoring.postgresql[].instanceId` also accepts a structured identity that enables exactly one of `aws` (from `arn`, `endpoint`, or `attributes`) or `kubernetes` (cluster, namespace, and a StatefulSet, Deployment, or DaemonSet name, with fallbacks to the chart's cluster name and the host's service DNS name). The preset derives `cx.db.instance.id` and the matching resource attributes, so targets no longer need to repeat them in `resourceAttributes`. String values keep working unchanged.
+- [Fix] `presets.logsCollection.postgresql`: build `cx.db.instance.id` from any owning workload (StatefulSet, Deployment, or DaemonSet) instead of StatefulSets only.
+
 ### v0.0.407 / 2026-12-17
 
 - [Chore] Bump the coralogix-operator subchart from 2.25.0 to 2.26.0 ([release notes](https://github.com/coralogix/coralogix-operator/releases/tag/v2.26.0)).
