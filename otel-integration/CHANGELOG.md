@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.406 / 2026-12-17
+
+- [Chore] Bump operator chart and autoinstrumentation images to match OpenTelemetry Operator v0.165.0 (operator chart `0.131.0` -> `0.132.0`).
+
 ### v0.0.405 / 2026-12-16
 
 - [Fix] Configure IPv6 endpoints for the gateway when using `ipv6-values.yaml`.
