@@ -4,6 +4,8 @@ All notable changes to the OTel Installer scripts will be documented in this fil
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-12-17
+
 ### Fixed
 - Linux installer gives the collector `CAP_SYS_PTRACE` and `CAP_DAC_READ_SEARCH` again for process metrics and service discovery. It now grants them as systemd ambient capabilities, because the `otelcol-contrib` package unit sets `NoNewPrivileges=true`, which ignores the file capabilities set with `setcap`. It also detects process metrics under a `host_metrics` receiver, the name the standalone charts use. Without this the process scraper logged `permission denied` for other users' processes.
 
