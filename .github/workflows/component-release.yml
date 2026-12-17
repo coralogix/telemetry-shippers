@@ -19,7 +19,7 @@ on:
         type: string
         required: true
       changelog:
-        description: Path to the component CHANGELOG.md (not used for otel-standalone, which combines the three standalone changelogs)
+        description: Path to the component CHANGELOG.md (not used for otel-standalone, which combines the three standalone changelogs). otel-supervised-* images are checked in cgx.jfrog.io/coralogix-docker-images
         type: string
         default: ''
       footer:
@@ -45,7 +45,7 @@ on:
         type: string
         required: true
       changelog:
-        description: Path to the component CHANGELOG.md (not used for otel-standalone, which combines the three standalone changelogs)
+        description: Path to the component CHANGELOG.md (not used for otel-standalone, which combines the three standalone changelogs). otel-supervised-* images are checked in cgx.jfrog.io/coralogix-docker-images
         type: string
         default: ''
       footer:
@@ -53,7 +53,7 @@ on:
         type: string
         default: ''
       helm_repo:
-        description: Helm repo URL for other components; Coralogix charts (otel-integration, otel-standalone) always use the public Coralogix Helm repo
+        description: Helm repo URL for other components; Coralogix charts (otel-integration, otel-standalone, otel-ecs-ec2) always use the public Coralogix Helm repo
         type: string
         default: ''
 
@@ -76,43 +76,70 @@ jobs:
           FOOTER: ${{ inputs.footer }}
           HELM_REPO: ${{ inputs.helm_repo }}
           COMPONENT: ${{ inputs.component }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          # Official releases come only from the default branch; a branch test must not claim the tag.
+          if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+            echo "::error::Releases are published only from $DEFAULT_BRANCH, not $GITHUB_REF"
+            exit 1
+          fi
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "$TAG already released, skipping"
             exit 0
           fi
 
-          # Charts and notes follow from the component, so a release can't be checked against another chart.
+          # Artifacts and notes follow from the component, so a release can't be checked against another artifact.
+          CHARTS="" IMAGE="" IMAGE_TAG=""
+          case "$COMPONENT" in
+            otel-standalone)   CHARTS="linux-standalone windows-standalone macos-standalone" ;;
+            otel-ecs-ec2)      CHARTS="ecs-ec2-integration" ;;
+            otel-supervised-*)
+              IMAGE="coralogix-$COMPONENT"
+              # The exact pushed tag (cdot tags carry a v prefix); the release uses the version without it.
+              IMAGE_TAG=$(tr -d '[:space:]' < "$COMPONENT/CURRENT_IMAGE_VERSION")
+              if [ "${IMAGE_TAG#v}" != "$VERSION" ]; then
+                echo "::error::$COMPONENT image tag $IMAGE_TAG does not match release version $VERSION"
+                exit 1
+              fi
+              ;;
+            *)                 CHARTS="$COMPONENT" ;;
+          esac
           if [ "$COMPONENT" = otel-standalone ]; then
-            CHARTS="linux-standalone windows-standalone macos-standalone"
             .github/scripts/standalone-notes.sh "$VERSION" > notes.md
           else
-            CHARTS="$COMPONENT"
             .github/scripts/changelog-notes.sh "$CHANGELOG" "$VERSION" > notes.md
           fi
 
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             case "$COMPONENT" in
-              otel-integration|otel-standalone) HELM_REPO=https://cgx.jfrog.io/artifactory/coralogix-charts-virtual ;;
+              otel-integration|otel-standalone|otel-ecs-ec2) HELM_REPO=https://cgx.jfrog.io/artifactory/coralogix-charts-virtual ;;
             esac
           fi
 
-          if [ -n "$HELM_REPO" ]; then
-            # Retry: the repo index can lag behind a fresh upload. Run outside the checkout,
-            # where a local folder named like the chart would shadow it.
-            for CHART in $CHARTS; do
-              for i in 1 2 3 4 5 6 7 8 9 10; do
-                if metadata=$(cd "$RUNNER_TEMP" && helm show chart "$CHART" --repo "$HELM_REPO" --version "$VERSION" 2>/dev/null) &&
-                   [ "$(yq -r '.version' <<<"$metadata")" = "$VERSION" ]; then
-                  break
-                fi
-                if [ "$i" = 10 ]; then
-                  echo "::error::$CHART $VERSION is not published in $HELM_REPO"
-                  exit 1
-                fi
-                sleep 30
-              done
+          # Retry: registries and the Helm index can lag behind a fresh upload.
+          published() {
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              "$@" && return 0
+              [ "$i" = 10 ] || sleep 30
             done
+            return 1
+          }
+          chart_published() {
+            # Run outside the checkout, where a local folder named like the chart would shadow it.
+            local metadata
+            metadata=$(cd "$RUNNER_TEMP" && helm show chart "$1" --repo "$HELM_REPO" --version "$VERSION" 2>/dev/null) &&
+              [ "$(yq -r '.version' <<<"$metadata")" = "$VERSION" ]
+          }
+
+          if [ -n "$HELM_REPO" ]; then
+            for CHART in $CHARTS; do
+              published chart_published "$CHART" || { echo "::error::$CHART $VERSION is not published in $HELM_REPO"; exit 1; }
+            done
+          fi
+          if [ -n "$IMAGE" ]; then
+            published .github/scripts/image-published.sh "$IMAGE" "$IMAGE_TAG" ||
+              { echo "::error::$IMAGE:$IMAGE_TAG is not published in cgx.jfrog.io/coralogix-docker-images"; exit 1; }
           fi
 
           printf '\n%s\n' "$FOOTER" >> notes.md
