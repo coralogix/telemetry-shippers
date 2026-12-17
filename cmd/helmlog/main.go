@@ -22,7 +22,7 @@ import (
 var (
 	releaseHeaderPattern = regexp.MustCompile(`^### (v\d+\.\d+\.\d+) / (\d{4}-\d{2}-\d{2})$`)
 	// Changelogs are published as customer-facing release notes: no internal ticket IDs.
-	ticketIDPattern = regexp.MustCompile(`\b[A-Z]{2,}-\d+\b`)
+	ticketIDPattern = regexp.MustCompile(`\b(CX|CDS|ES)-\d+\b`) // internal Jira projects only; CVE-, SHA-256 etc. stay allowed
 	nowFunc         = time.Now
 )
 

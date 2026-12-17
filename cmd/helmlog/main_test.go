@@ -75,6 +75,13 @@ func TestParseMarkdownRejectsTicketID(t *testing.T) {
 	}
 }
 
+func TestParseMarkdownAllowsPublicIdentifiers(t *testing.T) {
+	input := "### v1.2.3 / 2026-02-10\n- [Fix] Patch CVE-2024-37371 and verify the SHA-256 checksum of UTF-8 files\n"
+	if _, err := parseMarkdown(strings.NewReader(input)); err != nil {
+		t.Fatalf("parseMarkdown() error = %v", err)
+	}
+}
+
 func TestParseMarkdownEntryWithWarningPrefixTag(t *testing.T) {
 	input := `### v1.2.3 / 2026-02-10
 - [:warning: Change][Feat] Keep compatibility while upgrading dependency
