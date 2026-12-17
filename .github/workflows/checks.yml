@@ -22,6 +22,31 @@ jobs:
         key: mdoxcache
     - run: make check-docs
 
+  installer-changelog-ticket-ids:
+    runs-on: ubuntu-latest
+    name: Check installer and image changelogs for internal ticket IDs
+    steps:
+    - uses: actions/checkout@v4
+    # helmlog cannot parse these changelogs' format; same rule as cmd/helmlog ticketIDPattern.
+    - run: |
+        if grep -nE '\b(CX|CDS|ES|INFOSEC)-[0-9]+\b' otel-installer/CHANGELOG.md otel-supervised-*/CHANGELOG.md; then
+          echo "::error::Internal ticket IDs must not appear in published changelogs"
+          exit 1
+        fi
+
+  release-notes:
+    runs-on: ubuntu-latest
+    name: Check release notes exist for the current versions
+    steps:
+    - uses: actions/checkout@v4
+    # Releases publish these notes and fail without them; catch it in the PR.
+    - run: |
+        .github/scripts/changelog-notes.sh otel-ecs-ec2/CHANGELOG.md "$(yq '.version' otel-ecs-ec2/Chart.yaml)" > /dev/null
+        for c in collector cdot ebpf-profiler; do
+          v=$(tr -d '[:space:]' < "otel-supervised-$c/CURRENT_IMAGE_VERSION")
+          .github/scripts/changelog-notes.sh "otel-supervised-$c/CHANGELOG.md" "${v#v}" > /dev/null
+        done
+
   validate-otel-changelog-format:
     runs-on: ubuntu-latest
     name: Validate OTEL changelog format

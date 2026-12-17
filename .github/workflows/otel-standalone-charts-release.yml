@@ -19,6 +19,8 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC token for the JFrog exchange
+    outputs:
+      version: ${{ steps.version.outputs.value }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -42,6 +44,8 @@ jobs:
             echo "::error::Standalone chart versions diverge. Got linux=$LINUX windows=$WIN macos=$MAC. All three .version fields must match before release. PR checks should have caught this - investigate how it reached master."
             exit 1
           fi
+          # Fail before the upload if the release notes are missing.
+          .github/scripts/standalone-notes.sh "$LINUX" > /dev/null
           echo "value=$LINUX" >> $GITHUB_OUTPUT
 
       - name: Set up JFrog CLI
@@ -142,3 +146,17 @@ jobs:
             echo "::endgroup::"
           done
           echo "::error::Upload failed and rollback was attempted. Verify Artifactory state before re-running."
+
+  # Also runs when the charts were already uploaded, so a missing GitHub Release gets published.
+  github-release:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/component-release.yml
+    with:
+      component: otel-standalone
+      title: OTel Standalone Charts
+      version: ${{ needs.release.outputs.version }}
+      helm_repo: https://cgx.jfrog.io/artifactory/coralogix-charts-virtual
+      footer: |
+        Charts `linux-standalone`, `windows-standalone` and `macos-standalone` in the Helm repo `https://cgx.jfrog.io/artifactory/coralogix-charts-virtual`. They render the Coralogix OpenTelemetry Collector configuration for Linux, Windows and macOS hosts. To install the collector on a host, use the [OTel Installer](https://github.com/${{ github.repository }}/tree/master/otel-installer).

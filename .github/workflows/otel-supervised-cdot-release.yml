@@ -31,6 +31,9 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.set-image-versions.outputs.image_version }}
+      version: ${{ steps.set-image-versions.outputs.release_version }}
     steps:
       - name: Set up JFrog CLI
         # Exchanges this job's GitHub OIDC JWT for a short-lived Artifactory token.
@@ -72,9 +75,11 @@ jobs:
         id: set-image-versions
         run: |
           image_version=$(cat ./otel-supervised-cdot/CURRENT_IMAGE_VERSION | tr -d '[:space:]')
+          release_version="${image_version#v}" # cdot tags carry a v prefix
           collector_version=$(cat ./otel-supervised-cdot/CURRENT_COLLECTOR_VERSION | tr -d '[:space:]')
           supervisor_version=$(cat ./otel-supervised-cdot/CURRENT_SUPERVISOR_VERSION | tr -d '[:space:]')
           echo "image_version=${image_version}" >> "$GITHUB_OUTPUT"
+          echo "release_version=${release_version}" >> "$GITHUB_OUTPUT"
           echo "collector_version=${collector_version}" >> "$GITHUB_OUTPUT"
           echo "supervisor_version=${supervisor_version}" >> "$GITHUB_OUTPUT"
           echo "Detected image version: ${image_version}"
@@ -94,3 +99,27 @@ jobs:
             ${{ env.REGISTRY_ORG }}/${{ env.IMAGE_NAME }}:${{ steps.set-image-versions.outputs.image_version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # GitHub Release only for the public JFrog image that customers pull. Docker Hub copies are private.
+  release:
+    needs: build
+    # Branch runs still build and push for testing, but only the default branch publishes a release.
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      github.event.inputs.push_image == 'true' &&
+      github.event.inputs.registry_org == 'cgx.jfrog.io/coralogix-docker-images' &&
+      github.event.inputs.image_name == 'coralogix-otel-supervised-cdot'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/component-release.yml
+    with:
+      component: otel-supervised-cdot
+      title: OTel Supervised CDOT Image
+      version: ${{ needs.build.outputs.version }}
+      changelog: otel-supervised-cdot/CHANGELOG.md
+      footer: |
+        ```bash
+        docker pull cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-cdot:${{ needs.build.outputs.tag }}
+        ```
+
+        See the [README](https://github.com/${{ github.repository }}/tree/master/otel-supervised-cdot).

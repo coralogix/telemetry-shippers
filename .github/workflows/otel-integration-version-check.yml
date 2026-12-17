@@ -24,3 +24,6 @@ jobs:
           fi
 
           echo "Versions match!"
+
+          # The release publishes these notes; missing ones would block the chart upload on master.
+          .github/scripts/changelog-notes.sh otel-integration/CHANGELOG.md "$chart_version" > /dev/null

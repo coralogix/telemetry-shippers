@@ -19,10 +19,20 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC token for the JFrog exchange
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       -
         name: Checkout
         uses: actions/checkout@v2.4.0
+      -
+        name: Chart version
+        id: version
+        run: |
+          VERSION=$(yq eval '.version' otel-integration/k8s-helm/Chart.yaml)
+          # Fail before the upload if the release notes are missing.
+          .github/scripts/changelog-notes.sh otel-integration/CHANGELOG.md "$VERSION" > /dev/null
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Set up JFrog CLI
         id: jfrog
         uses: jfrog/setup-jfrog-cli@v4
@@ -48,3 +58,26 @@ jobs:
         run: |
           cd otel-integration/k8s-helm
           jf rt upload "${{ env.CHART_NAME }}-*.tgz" coralogix-charts
+
+  release:
+    needs: build
+    permissions:
+      contents: write
+    uses: ./.github/workflows/component-release.yml
+    with:
+      component: otel-integration
+      title: OTel Integration Helm Chart
+      version: ${{ needs.build.outputs.version }}
+      changelog: otel-integration/CHANGELOG.md
+      helm_repo: https://cgx.jfrog.io/artifactory/coralogix-charts-virtual
+      footer: |
+        ### Install
+
+        ```bash
+        helm repo add coralogix-charts-virtual https://cgx.jfrog.io/artifactory/coralogix-charts-virtual
+        helm repo update
+        helm upgrade --install otel-coralogix-integration coralogix-charts-virtual/otel-integration \
+          --version ${{ needs.build.outputs.version }} --render-subchart-notes -f values.yaml
+        ```
+
+        Upgrading? Check [UPGRADING.md](https://github.com/${{ github.repository }}/blob/master/otel-integration/UPGRADING.md) and the [chart README](https://github.com/${{ github.repository }}/blob/master/otel-integration/k8s-helm/README.md).
