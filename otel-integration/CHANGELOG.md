@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.410 / 2026-12-18
+
+- [Chore] Bump operator chart and autoinstrumentation images to match OpenTelemetry Operator v0.165.0 (operator chart `0.131.0` -> `0.132.0`).
+
 ### v0.0.409 / 2026-12-17
 
 - [Chore] Bump the coralogix-operator subchart from 2.26.0 to 2.27.0 ([release notes](https://github.com/coralogix/coralogix-operator/releases/tag/v2.27.0)).
