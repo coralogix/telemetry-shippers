@@ -2,6 +2,47 @@
 
 ## otel-linux-standalone
 
+### v0.0.90 / 2026-12-17
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.4
+
+#### Changes from opentelemetry-collector 0.145.4:
+- [Docs] Include the client host in the recommended PostgreSQL log prefix and document how to enable successful login logs.
+
+#### Changes from opentelemetry-collector 0.145.3:
+- [Feat] `presets.dbMonitoring.postgresql[].instanceId` also accepts a structured identity that enables exactly one of `aws` (from `arn`, `endpoint`, or `attributes`) or `kubernetes` (cluster, namespace, and a StatefulSet, Deployment, or DaemonSet name, with fallbacks to the chart's cluster name and the host's service DNS name). The preset derives `cx.db.instance.id` and the matching resource attributes, so targets no longer need to repeat them in `resourceAttributes`. String values keep working unchanged.
+- [Fix] `presets.logsCollection.postgresql`: build `cx.db.instance.id` from any owning workload (StatefulSet, Deployment, or DaemonSet) instead of StatefulSets only.
+
+### v0.0.89 / 2026-12-15
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.2
+
+#### Changes from opentelemetry-collector 0.145.2:
+- [Feat] Add `presets.logsCollection.postgresql.enabled` to recombine multiline PostgreSQL server logs and route opted-in pods' stderr with the `cx.source.integration.type: db-logs` resource attribute.
+
+### v0.0.88 / 2026-12-15
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.1
+
+#### Changes from opentelemetry-collector 0.145.1:
+- [Breaking] Remove `presets.dbMonitoring.postgresql[].rdsLogs` and the RDS CloudWatch auto-explain pipeline. Configure RDS log collection through the separate CloudWatch integration. Its handling of auto-explain plans has not been verified. PostgreSQL/RDS metrics, activity, query events, SQL-based estimated plans, catalog, and AWS IAM authentication remain supported.
+- [Change] Route database activity and statement records with the `cx.source.integration.type` resource attribute and the standard Coralogix exporter. Catalog records continue to use metadata routing and preserve any existing integration type without adding one. Remove the database integration header; remove any manually configured copies when upgrading.
+
+#### Changes from opentelemetry-collector 0.145.0:
+- [Feat] Bump the OpenTelemetry Collector image to v0.167.0.
+- [Feat] Upgrade Supervisor-based images to v0.22.0.
+
+### v0.0.87 / 2026-12-15
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.144.4
+
+#### Changes from opentelemetry-collector 0.144.4:
+- [Change] `presets.dbMonitoring.postgresql`: each target now has small ingest pipelines that tag the target and forward to one shared pipeline per kind (metrics, queries, activity, plans, catalog) through `forward` connectors: `forward/db_monitoring_postgresql` carries metrics and query logs, and `forward/db_monitoring_postgresql_<kind>` carries activity, plans and catalog. The shared processors (semconv, prepare, redaction, cleanup) run once for all targets instead of once per target. RDS plans keep their own pipeline.
+- [Change] `presets.dbMonitoring.postgresql`: the activity query now skips the excluded users (`excludeUsers`, or the collector login, `otel`, `rdsadmin` and `otel_catalog` by default) in SQL. Sessions with no user, such as autovacuum workers, are kept. The `own_queries` filter processor now only runs on query samples, top queries and RDS logs, and plans no longer go through it.
+- [Feat] `presets.dbMonitoring.postgresql[].queryPlans`: add `topFunction` and `runningFunction` to call plan functions installed under other names. They take lowercase `schema.function` names and default to `otel.explain_top` and `otel.explain_running`. The plan queries now quote the schema and function names.
+- [Feat] Add the `db-monitoring-receivers` example. It sets `collectionInterval`, `initialDelay`, and `timeout` for every PostgreSQL receiver, and overrides native receiver options through `config`.
+- [Breaking] `presets.dbMonitoring`: fail at render time in `daemonset` mode. Every node would query the same databases, and the daemonset config dropped all DB monitoring pipelines. Use `deployment` or `statefulset` mode.
+
 ### v0.0.86 / 2026-12-14
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.144.3
@@ -91,7 +132,7 @@
 - [Fix] Exclude the `rdsadmin` database on RDS and Aurora targets.
 
 #### Changes from opentelemetry-collector 0.143.8:
-- [Feat] Add `presets.k8sControlPlaneMetrics` (CX-41498), a sibling of `kubernetesApiServerMetrics`, that scrapes the self-managed Kubernetes control plane from a `hostNetwork` daemonset: kube-controller-manager, kube-scheduler, kube-proxy, DNS (CoreDNS, plus the NodeLocal DNSCache addon with `dns.nodeLocal.enabled`) and, opt-in, etcd (plain http on `127.0.0.1:2381`, or mTLS on `:2379` with a client certificate from an existing Secret via `etcd.secret`; the chart never creates Secrets). The receivers are static, literal template blocks under a dedicated `k8s_observer/control_plane` and `receiver_creator/control_plane` scoped to the agent's node. The values surface is `enabled`, `scrapeInterval`, per-component `enabled` and the etcd `port`/`skipVerify`/`secret` keys; targets, ports and label rules are overridden by deep-merging the receivers through `config`. The preset fails at render time (also when `configMap.create` is false) unless `mode: daemonset`, at least one component is enabled and, for loopback targets, `hostNetwork: true`; `dns.nodeLocal.enabled` without `dns.enabled` and incomplete etcd `secret` settings are rejected too. The ClusterRole grants the `/metrics` nonResourceURL only when `controllerManager` or `scheduler` is enabled, the only components that authorize through delegated SubjectAccessReview. No metric filtering: every metric a component exposes is shipped. `NOTES.txt` warns that controller-manager, scheduler and etcd stay silent on EKS, GKE and AKS, that dns needs `dns.enabled: false` on GKE, that GKE Autopilot cannot run the preset, and that the preset stays silent on standalone, macos, ecs, eks/fargate and `isWindows`. On OpenShift the preset finds nothing; API server coverage is `kubernetesApiServerMetrics`. The etcd mTLS docs warn that the kubeadm `healthcheck-client` certificate is cluster-admin equivalent. Adds a `daemonset-control-plane-metrics` example and a `ci/preset-k8scontrolplanemetrics-values.yaml` test values file.
+- [Feat] Add `presets.k8sControlPlaneMetrics`, a sibling of `kubernetesApiServerMetrics`, that scrapes the self-managed Kubernetes control plane from a `hostNetwork` daemonset: kube-controller-manager, kube-scheduler, kube-proxy, DNS (CoreDNS, plus the NodeLocal DNSCache addon with `dns.nodeLocal.enabled`) and, opt-in, etcd (plain http on `127.0.0.1:2381`, or mTLS on `:2379` with a client certificate from an existing Secret via `etcd.secret`; the chart never creates Secrets). The receivers are static, literal template blocks under a dedicated `k8s_observer/control_plane` and `receiver_creator/control_plane` scoped to the agent's node. The values surface is `enabled`, `scrapeInterval`, per-component `enabled` and the etcd `port`/`skipVerify`/`secret` keys; targets, ports and label rules are overridden by deep-merging the receivers through `config`. The preset fails at render time (also when `configMap.create` is false) unless `mode: daemonset`, at least one component is enabled and, for loopback targets, `hostNetwork: true`; `dns.nodeLocal.enabled` without `dns.enabled` and incomplete etcd `secret` settings are rejected too. The ClusterRole grants the `/metrics` nonResourceURL only when `controllerManager` or `scheduler` is enabled, the only components that authorize through delegated SubjectAccessReview. No metric filtering: every metric a component exposes is shipped. `NOTES.txt` warns that controller-manager, scheduler and etcd stay silent on EKS, GKE and AKS, that dns needs `dns.enabled: false` on GKE, that GKE Autopilot cannot run the preset, and that the preset stays silent on standalone, macos, ecs, eks/fargate and `isWindows`. On OpenShift the preset finds nothing; API server coverage is `kubernetesApiServerMetrics`. The etcd mTLS docs warn that the kubeadm `healthcheck-client` certificate is cluster-admin equivalent. Adds a `daemonset-control-plane-metrics` example and a `ci/preset-k8scontrolplanemetrics-values.yaml` test values file.
 - [Fix] The `ClusterRoleBinding` is now also rendered when only `presets.prometheusAnnotationDiscovery` or `presets.pprofReceiver.pull` is enabled, matching the `ClusterRole`.
 - [Fix] The daemonset template no longer renders whitespace-only lines for empty pod annotations, pod labels and the pod spec header (rendered example manifests only).
 
@@ -514,7 +555,7 @@
 - [Fix] Ensure Coralogix exporter batcher from resource catalog pipeline uses the correct sizer.
 
 #### Changes from opentelemetry-collector 0.130.13:
-- [Fix] On-prem Kubernetes (`provider: on-prem` with a K8s distribution) now defaults `resourcedetection/resource_catalog` detectors to `[k8snode]` and `resourcedetection/env` detectors to `[env, k8snode, system]`, restoring the Coralogix Infra Catalog node/pod relationships that broke after the provider-aware change in v0.129.2 (CDS-2925).
+- [Fix] On-prem Kubernetes (`provider: on-prem` with a K8s distribution) now defaults `resourcedetection/resource_catalog` detectors to `[k8snode]` and `resourcedetection/env` detectors to `[env, k8snode, system]`, restoring the Coralogix Infra Catalog node/pod relationships that broke after the provider-aware change in v0.129.2.
 
 ### v0.0.24 / 2026-04-17
 
@@ -539,7 +580,7 @@
 - [Chore] Bump chart dependency to opentelemetry-collector 0.130.8
 
 #### Changes from opentelemetry-collector 0.130.8:
-- [Fix] Add `IsMap()` guards to `transform/kube-events` processor to prevent `INVALID_ARGUMENT` when a Kubernetes event log body is a plain string (CDS-2869)
+- [Fix] Add `IsMap()` guards to `transform/kube-events` processor to prevent `INVALID_ARGUMENT` when a Kubernetes event log body is a plain string
 
 ### v0.0.21 / 2026-04-09
 

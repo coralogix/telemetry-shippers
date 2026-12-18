@@ -62,6 +62,26 @@ func TestParseMarkdownUnknownTag(t *testing.T) {
 	}
 }
 
+func TestParseMarkdownRejectsTicketID(t *testing.T) {
+	for _, input := range []string{
+		"### v1.2.3 / 2026-02-10\n- [Fix] Handle plain string bodies (CDS-2869)\n",
+		"### v1.2.3 / 2026-02-10\n- [Fix] Parent\n  - Child INFOSEC-41498\n",
+		"### v1.2.3 / 2026-02-10\n- [Fix] Parent\n\nSee CX-12345 for context.\n",
+	} {
+		_, err := parseMarkdown(strings.NewReader(input))
+		if err == nil || !strings.Contains(err.Error(), "internal ticket ID") {
+			t.Fatalf("input %q: error = %v, want internal ticket ID error", input, err)
+		}
+	}
+}
+
+func TestParseMarkdownAllowsPublicIdentifiers(t *testing.T) {
+	input := "### v1.2.3 / 2026-02-10\n- [Fix] Patch CVE-2024-37371 and verify the SHA-256 checksum of UTF-8 files\n"
+	if _, err := parseMarkdown(strings.NewReader(input)); err != nil {
+		t.Fatalf("parseMarkdown() error = %v", err)
+	}
+}
+
 func TestParseMarkdownEntryWithWarningPrefixTag(t *testing.T) {
 	input := `### v1.2.3 / 2026-02-10
 - [:warning: Change][Feat] Keep compatibility while upgrading dependency

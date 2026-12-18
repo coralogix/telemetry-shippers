@@ -19,10 +19,20 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC token for the JFrog exchange
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       -
         name: Checkout
         uses: actions/checkout@v2.4.0
+      -
+        name: Chart version
+        id: version
+        run: |
+          VERSION=$(yq eval '.version' otel-ecs-ec2/Chart.yaml)
+          # Fail before the upload if the release notes are missing.
+          .github/scripts/changelog-notes.sh otel-ecs-ec2/CHANGELOG.md "$VERSION" > /dev/null
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Set up JFrog CLI
         id: jfrog
         uses: jfrog/setup-jfrog-cli@v4
@@ -49,4 +59,16 @@ jobs:
           cd otel-ecs-ec2
           jf rt upload "${{ env.CHART_NAME }}-*.tgz" coralogix-charts
 
-
+  release:
+    needs: build
+    permissions:
+      contents: write
+    uses: ./.github/workflows/component-release.yml
+    with:
+      component: otel-ecs-ec2
+      title: OTel ECS-EC2 Chart
+      version: ${{ needs.build.outputs.version }}
+      changelog: otel-ecs-ec2/CHANGELOG.md
+      helm_repo: https://cgx.jfrog.io/artifactory/coralogix-charts-virtual
+      footer: |
+        Chart `ecs-ec2-integration` in the Helm repo `https://cgx.jfrog.io/artifactory/coralogix-charts-virtual`. It renders the Coralogix OpenTelemetry Collector configuration for Amazon ECS on EC2. See the [examples](https://github.com/${{ github.repository }}/tree/master/otel-ecs-ec2/examples).

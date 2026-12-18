@@ -31,3 +31,8 @@ jobs:
             exit 1
           fi
           echo "All standalone charts at $LINUX ✓"
+
+      - name: Verify release notes exist for the chart version
+        run: |
+          VERSION=$(yq '.version' otel-linux-standalone/Chart.yaml)
+          .github/scripts/standalone-notes.sh "$VERSION" > /dev/null

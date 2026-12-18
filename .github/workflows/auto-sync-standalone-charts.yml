@@ -40,13 +40,24 @@ jobs:
 
           HIGHEST=$(printf '%s\n%s\n%s\n' "$LINUX" "$WIN" "$MAC" | sort -V | tail -1)
           echo "Syncing all standalone charts to $HIGHEST"
+          for SOURCE in otel-linux-standalone otel-windows-standalone otel-macos-standalone; do
+            if [ "$(yq '.version' "$SOURCE/Chart.yaml")" = "$HIGHEST" ]; then break; fi
+          done
           for chart in otel-linux-standalone otel-windows-standalone otel-macos-standalone; do
+            # Only charts raised here get an "Align" entry. Charts already at $HIGHEST carry the
+            # real change and need their own notes, which the version check enforces.
+            [ "$(yq '.version' "$chart/Chart.yaml")" = "$HIGHEST" ] && continue
             yq -i ".version = \"$HIGHEST\"" "$chart/Chart.yaml"
+            if ! grep -q "^### v$HIGHEST " "$chart/CHANGELOG.md"; then
+              awk -v h="### v$HIGHEST / $(date -u +%F)" -v e="- [Chore] Align the chart version with $SOURCE. No functional changes." \
+                '!done && /^### v/ { print h; print ""; print e; print ""; done = 1 } { print }' "$chart/CHANGELOG.md" > "$chart/CHANGELOG.md.tmp"
+              mv "$chart/CHANGELOG.md.tmp" "$chart/CHANGELOG.md"
+            fi
           done
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add otel-linux-standalone/Chart.yaml otel-windows-standalone/Chart.yaml otel-macos-standalone/Chart.yaml
+          git add otel-linux-standalone/Chart.yaml otel-windows-standalone/Chart.yaml otel-macos-standalone/Chart.yaml otel-*-standalone/CHANGELOG.md
           if git diff --staged --quiet; then
             echo "Nothing to commit"
             exit 0

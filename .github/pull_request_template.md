@@ -10,5 +10,5 @@
 
 # Checklist:
 - [ ] I have updated the relevant Helm chart(s) version(s)
-- [ ] I have updated the relevant component changelog(s)
+- [ ] I have updated the relevant component changelog(s), written for customers (see [CONTRIBUTING.md](../CONTRIBUTING.md#changelog-entries))
 - [ ] This change does not affect any particular component (e.g. it's CI or docs change)

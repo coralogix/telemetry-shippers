@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.22.0 - 2026-12-14
+
+- [chore] Bump Collector and Supervisor to version 0.167.0.
+
 ## v0.21.0 - 2026-12-06
 
 - [chore] Bump Collector and Supervisor to version 0.166.0.
