@@ -1062,14 +1062,6 @@ per database. Schema entity IDs include both the instance ID and `db.namespace`.
 Each schema snapshot contains at most 300 tables or views and reports truncation.
 Schemas from different databases remain separate, even when their definitions match.
 
-### Verify database monitoring
-
-Run the live PostgreSQL test from `otel-integration/k8s-helm/e2e-test`:
-
-```sh
-bash ./run-all.sh --test TestE2E_DBMonitoring
-```
-
 ## Kubernetes events: reducing the amount of collected data
 
 When collecting Kubernetes events using the cluster collector, it is common for the number of events to reach millions, especially in large clusters with numerous nodes and constantly scaling applications. To collect only the relevant data, you can use the following settings.
