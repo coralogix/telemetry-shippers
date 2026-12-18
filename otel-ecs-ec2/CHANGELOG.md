@@ -1,5 +1,12 @@
 # Changelog
 
+### v0.0.87 / 2026-12-18
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.5`.
+
+#### Changes from opentelemetry-collector 0.145.5:
+- [Fix] Enable raw configuration reporting through the OpAMP Supervisor in both minimal and full Collector configurations.
+
 ### v0.0.86 / 2026-12-17
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.4`.
