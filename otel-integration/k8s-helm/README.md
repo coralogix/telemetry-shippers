@@ -701,6 +701,10 @@ Enable this preset through the values above instead of adding a hand-written `re
 > [!WARNING]
 > Database monitoring is a beta feature. It may introduce breaking changes.
 
+The structured `instanceId` examples below require an integration chart that includes
+`opentelemetry-collector` chart version `0.145.3` or later. Earlier versions use the
+string form. Check the integration chart's dependencies before upgrading.
+
 Set `opentelemetry-db-monitoring.enabled: true` to deploy the dedicated PostgreSQL collector. The integration configures one replica with `Recreate` updates, no autoscaling, no OTLP listener, and a separate ServiceAccount. Upgrades cause a short collection gap. Keep one replica to avoid duplicate polling. Static targets do not need cluster-wide RBAC.
 
 Configure targets under `opentelemetry-db-monitoring.presets.dbMonitoring.postgresql`. Each target collects metrics, query samples, top queries, estimated plans, catalog snapshots, and activity snapshots by default. Set the corresponding collection's `enabled: false` to turn it off. The preset supports password and AWS IAM database authentication.
@@ -763,18 +767,11 @@ script again. If you skip this step, the collector sends no estimated plans and 
 
 **Step 3. Store the password in a Secret.** For password authentication, create the Secret in the Helm release namespace. The [example values](values-db-monitoring.yaml) expect a Secret named `db-monitoring` with an `orders-password` key. Keep credentials out of Helm values. For IAM authentication, skip the database password Secret and configure the collector's AWS identity instead.
 
-**Step 4. Configure and deploy the integration.** Start with [values-db-monitoring.yaml](values-db-monitoring.yaml). Update the target host, login, `instanceId`, and monitored databases, and remove or replace the sample `resourceAttributes`. The example preserves the `coralogix-keys` Secret reference for export. Helm replaces the `extraEnvs` list, so preserve that reference when adding a database password reference.
+**Step 4. Configure and deploy the integration.** Start with [values-db-monitoring.yaml](values-db-monitoring.yaml). Set the target host, login, instance identity, and monitored databases. Set `global.clusterName` to the cluster running the database. The example preserves the `coralogix-keys` Secret reference for export. Helm replaces the `extraEnvs` list, so preserve that reference when adding a database password reference.
 
-Set the metadata for where the database runs:
-
-- **Kubernetes:** To link the database to its workload, set `k8s.cluster.name`,
-  `k8s.namespace.name`, and the appropriate workload name, such as
-  `k8s.statefulset.name` or `k8s.deployment.name`, under `resourceAttributes`.
-- **RDS or Aurora:** Set `instanceId` to the RDS DB identifier. To link the database
-  with the AWS scan, set `cloud.account.id` under `resourceAttributes`. Also set
-  `cloud.region` there if you use password authentication or a custom DNS name. If you
-  use both password authentication and a custom DNS name, set `cloud.platform: aws_rds`
-  too. See [AWS RDS and Aurora](#aws-rds-and-aurora).
+For Kubernetes, `instanceId.kubernetes` derives the identity and workload metadata. For
+RDS or Aurora, use `instanceId.aws` and identify a single DB instance. See
+[Instance identity](#instance-identity) for examples and endpoint requirements.
 
 ```sh
 helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
@@ -787,8 +784,9 @@ helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
 
 - **`name`**: unique within `postgresql`. Use lowercase letters, digits, and hyphens.
   Names form the receiver and pipeline IDs. Reordering targets does not change those IDs.
-- **`instanceId`**: a stable database identity. It is the default value for
-  `cx.db.instance.id` and the fallback for catalog IDs.
+- **`instanceId`**: a stable database identity. Use the structured `kubernetes` or
+  `aws` form to derive the identity and resource attributes. A string is also supported.
+  See [Instance identity](#instance-identity).
 - **`host`**: the PostgreSQL hostname or IP address as seen by the Collector.
 - **`port`**: defaults to `5432`.
 - **`connectDatabase`**: defaults to `postgres`.
@@ -802,15 +800,59 @@ helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
   certificates. Mount certificate files with `extraVolumes` and `extraVolumeMounts`.
   Set `tls.insecure: true` only for a connection that does not use TLS. The settings apply
   to both native PostgreSQL and SQL receivers.
-- **`resourceAttributes`**: metadata that describes the database, such as
-  `k8s.cluster.name`, `k8s.namespace.name`, `k8s.statefulset.name`, or cloud attributes.
-  To link a Kubernetes-hosted database to its workload, set `k8s.cluster.name`,
-  `k8s.namespace.name`, and the appropriate workload name attribute, such as
-  `k8s.statefulset.name` or `k8s.deployment.name`. The SQL pipelines do not use
-  `k8sattributes`, so supply these values explicitly. For RDS or Aurora, see
-  [AWS RDS and Aurora](#aws-rds-and-aurora). The preset sets `db.system.name`,
-  `server.address`, `server.port`, and `cx.db.instance.id` from the connection and
-  identity fields.
+- **`resourceAttributes`**: additional metadata describing the database. Values here
+  override attributes derived by `instanceId`; avoid overriding identity attributes
+  unless they describe the same instance. Database pipelines do not use the collector's
+  host enrichment processors.
+
+### Instance identity
+
+Use exactly one `instanceId.kubernetes` or `instanceId.aws` block. A block is enabled
+when present unless `enabled: false`. The preset derives `cx.db.instance.id` and the
+corresponding resource attributes. A string remains supported for existing setups.
+
+**Kubernetes.** For a database running in a StatefulSet:
+
+```yaml
+host: orders-db.databases.svc.cluster.local
+instanceId:
+  kubernetes:
+    attributes:
+      k8s.cluster.name: production
+      k8s.namespace.name: databases
+      k8s.statefulset.name: orders-db
+```
+
+The resulting identity is `production/databases/orders-db`. The cluster defaults to
+`presets.metadata.clusterName`, then `global.clusterName`. For a Kubernetes Service
+hostname, the namespace and Service name can be inferred; the Service name is assumed
+to be the StatefulSet name. A bare Service name uses the collector's namespace. Set
+`k8s.namespace.name` and the workload attribute explicitly for an IP or pod hostname.
+If the Service name differs from the workload name (for example `orders-primary`), set
+the actual workload name explicitly. For a Deployment or DaemonSet, use
+`k8s.deployment.name` or `k8s.daemonset.name` instead; set at most one workload
+attribute. This identity must match the PostgreSQL pod's workload for server logs and
+DB monitoring data to join.
+
+**AWS RDS and Aurora.** Choose exactly one of an instance ARN, an instance endpoint,
+or explicit attributes:
+
+```yaml
+instanceId:
+  aws:
+    endpoint:
+      account: "123456789012" # The target host supplies the instance and region.
+    # Alternatively use arn: arn:aws:rds:eu-west-1:123456789012:db:orders
+    # Or attributes: {region: eu-west-1, account: "123456789012", resource.id: orders}
+```
+
+The preset sets the instance identifier as `cx.db.instance.id` and
+`aws.rds.db_instance_identifier`, and derives the cloud provider, platform, region,
+and account. For Aurora and RDS Multi-AZ DB clusters, configure a separate target
+with its own instance endpoint for each instance. The chart rejects AWS cluster, reader,
+proxy, and custom endpoints and an endpoint naming a different instance, because they
+can route to a different instance. A custom DNS name such as a CNAME is accepted, but
+must resolve to the configured instance. See [AWS RDS and Aurora](#aws-rds-and-aurora).
 
 ### Collection and schedules
 
@@ -945,9 +987,10 @@ opentelemetry-agent:
 
 The pipeline preserves each recombined log body, parses severity, SQLSTATE and query ID
 when the prefix matches, and sets `cx.source.integration.type: db-logs`. For a
-StatefulSet, it sets `cx.db.instance.id` to `<cluster>/<namespace>/<statefulset>` when
-those attributes are available. Use that same value for the corresponding database
-monitoring target's `instanceId` so the signals identify the same instance.
+StatefulSet, Deployment, or DaemonSet, it sets `cx.db.instance.id` to
+`<cluster>/<namespace>/<workload>` when those attributes are available. Configure
+`instanceId.kubernetes` for the same workload on the corresponding database monitoring
+target so the signals identify the same instance.
 
 To include execution plans in server logs, configure PostgreSQL's
 [`auto_explain`](https://www.postgresql.org/docs/16/auto-explain.html) separately: load
@@ -967,58 +1010,23 @@ multiline recombination. A Coralogix EU2 test returned large plan records trunca
 identity `rds-db:connect`, and grant the database user `rds_iam`. See the
 [AWS IAM database auth extension](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/extension/dbauth/awsiamdbauthextension/README.md).
 
-**Inventory metadata.** To merge a database with the instance found by the AWS scan,
-the catalog's `db.instance.id` must be the RDS DB identifier, and the telemetry must
-include the matching `cloud.account.id` and `cloud.region`. `cloud.platform: aws_rds`
-prevents a second database identified only by the identifier from appearing if account
-or region is missing. The preset defaults `cloud.provider` to `aws` and `cloud.platform`
-to `aws_rds` when the target uses IAM authentication, has an RDS endpoint, or explicitly
-sets `cloud.platform: aws_rds`. Otherwise, set `cloud.platform` under
-`resourceAttributes`. Set `cloud.account.id` there for AWS inventory merging; the preset
-does not infer the account. Set `cloud.region` there when the preset cannot derive it.
-For `auth.aws_iam` targets with an RDS endpoint, all of the target's telemetry also gets:
+**Inventory identity.** Use `instanceId.aws` as shown in
+[Instance identity](#instance-identity). The RDS DB instance identifier, AWS account,
+and region associate the telemetry with the AWS scan; the preset also sets
+`cloud.platform: aws_rds`. This works with either password or IAM authentication.
+When using IAM, the authentication region must match the instance region.
 
-- `cloud.region` from the endpoint;
-- `aws.rds.db_instance_identifier` from an instance endpoint, or
-  `aws.rds.db_cluster_identifier` from a cluster writer or reader endpoint.
+For Aurora and RDS Multi-AZ DB clusters, use a separate target and instance endpoint
+for every writer and reader instance. Cluster and reader endpoints can move between
+instances and cannot safely identify one database. Add or remove targets as instances
+are added or removed; automatic discovery is not configured by this preset.
 
-An RDS proxy endpoint supplies the region but not an instance or cluster identifier.
-A custom DNS name does not supply these values. `resourceAttributes` override them.
-
-**Catalog identity.** The catalog uses these identity values:
-
-- **Catalog IDs.** With IAM authentication, a direct RDS or Aurora instance endpoint
-  supplies the ID for both `db.instance.id` and `db.schema.instance.id`. Other targets,
-  including password-authenticated, cluster, proxy, and custom endpoint targets, use
-  `instanceId` for both fields. Set `instanceId` to the RDS DB identifier in all
-  cases: metrics and other database signals use it even when the catalog derives an ID
-  from a direct IAM endpoint. `db.instance.id` is a catalog entity ID, so configure it
-  through the endpoint or `instanceId`, not as a target `resourceAttributes` field.
-- **AWS instance ID.** With IAM authentication, `aws.rds.db_instance_identifier` comes from
-  `aurora_db_instance_identifier()` or `rds_tools.db_instance_identifier()`. On
-  standard RDS, the lookup needs `rds_tools` 1.2 or later and permission to call
-  the function. A direct AWS instance endpoint supplies the fallback ID.
-- **Region.** With IAM authentication, `cloud.region` comes from Aurora replication
-  data when it gives one region for the connected instance. A regional AWS endpoint
-  supplies the fallback.
-
-When available, the catalog uses the same discovered region on `db.instance` and
-`db.schema`, and reports the discovered AWS instance ID on `db.instance`. For example, when `host` is a
-custom DNS name instead of an RDS endpoint, set the identifier and fallback cloud
-attributes explicitly:
-
-```yaml
-# Settings on a PostgreSQL target
-username: otel
-instanceId: orders-db
-auth:
-  aws_iam:
-    region: us-east-1
-resourceAttributes:
-  cloud.account.id: "123456789012"
-  cloud.platform: aws_rds
-  cloud.region: us-east-1
-```
+The catalog looks up the connected AWS instance and engine for both password and IAM
+authentication. Where available, it obtains the instance ID from
+`aurora_db_instance_identifier()` or `rds_tools.db_instance_identifier()`; standard
+RDS requires `rds_tools` 1.2 or later and permission to call the function. It falls back
+to the configured AWS identity when lookup values are unavailable. The telemetry
+identity remains pinned to the configured instance.
 
 **RDS logs.** The database monitoring preset does not include `rdsLogs` or a built-in
 CloudWatch polling and plan extraction pipeline. Configure the separate CloudWatch

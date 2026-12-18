@@ -1,4 +1,6 @@
 # Install with values.yaml and this file. Create the db-monitoring Secret first.
+global:
+  clusterName: production
 opentelemetry-db-monitoring:
   enabled: true
   presets:
@@ -9,13 +11,13 @@ opentelemetry-db-monitoring:
           username: otel
           auth:
             password: ${env:ORDERS_DB_PASSWORD}
-          instanceId: production/orders
+          instanceId:
+            kubernetes:
+              attributes:
+                k8s.namespace.name: databases
+                k8s.statefulset.name: orders-db
           databases: [orders]
           # TLS is enabled by default. Set ca_file and mount your CA if needed.
-          resourceAttributes:
-            k8s.cluster.name: production
-            k8s.namespace.name: databases
-            k8s.statefulset.name: orders-db
           querySamples:
             enabled: true
           topQueries:
