@@ -163,6 +163,25 @@ $u='https://github.com/coralogix/telemetry-shippers/releases/latest/download/cor
 
 The base config is merged with remote configuration from Fleet Manager. The config cannot contain the `opamp` extension (the supervisor manages the OpAMP connection).
 
+### Automatic IIS Tracing
+
+On an x64 IIS 10 host, use **64-bit Windows PowerShell as Administrator**:
+
+```powershell
+$u='https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.ps1'; $f="$env:TEMP\coralogix-otel-collector.ps1"; Invoke-WebRequest -Uri $u -OutFile $f -UseBasicParsing; $env:CORALOGIX_DOMAIN='<your-domain>'; $env:CORALOGIX_PRIVATE_KEY='<your-private-key>'; & $f -Supervisor -InstrumentIIS
+```
+
+The installer starts the **Coralogix IIS Instrumentation** scheduled task as SYSTEM and repeats discovery every five minutes. It configures dedicated IIS pools for framework-dependent, in-process ASP.NET Core apps running on x64 .NET 10. Pools with existing instrumentation, shared pools and unsupported applications are skipped. By default, a running worker defers pool configuration until a scan finds the pool idle. Use `-RecycleNewIISPools` to allow newly discovered pools with running workers to be configured and recycled.
+
+The generated base Collector config sends traces received at `http://127.0.0.1:4318/v1/traces` to Coralogix under the `windows-iis` application with the service name as the subsystem. Keep this listener and a trace pipeline to Coralogix when supplying a custom base config or when merging a Fleet Management config. Pool identities need read and execute access to the instrumentation package under `%ProgramFiles%\Coralogix IIS Instrumentation`.
+
+When running from a repository checkout, keep `coralogix-iis-instrumentation.ps1` alongside the installer. The published installer includes its matching helper.
+
+```powershell
+Get-ScheduledTaskInfo -TaskName 'Coralogix IIS Instrumentation'
+Get-Content "$env:ProgramFiles\Coralogix IIS Instrumentation\state\latest-run.json"
+```
+
 ## Script Parameters
 
 | Parameter                               | Description                                                      |
@@ -179,6 +198,9 @@ The base config is merged with remote configuration from Fleet Manager. The conf
 | `-SupervisorCollectorBaseConfig <path>` | Path to base collector config for supervisor mode                |
 | `-SupervisorOpampConfig <path>`         | Path to custom OpAMP supervisor config file                      |
 | `-SupervisorOpampAttribute <key=value>` | Add repeatable Supervisor OpAMP non-identifying agent attribute  |
+| `-InstrumentIIS`                        | Configure supported IIS pools for tracing (requires Supervisor)  |
+| `-RecycleNewIISPools`                   | Allow recycling newly configured running pools                   |
+| `-IISScanIntervalMinutes <minutes>`     | Minutes between IIS scans (default: 5)                           |
 | `-EnableDynamicIISParsing`              | Enable dynamic IIS log parsing with header-based field detection |
 | `-Uninstall`                            | Remove the collector (keeps config)                              |
 | `-Uninstall -Purge`                     | Remove the collector and all configuration                       |
@@ -267,6 +289,8 @@ $u='https://github.com/coralogix/telemetry-shippers/releases/latest/download/cor
 ```
 
 > **Note:** For regular mode, uninstall uses the Windows MSI uninstaller. You can also uninstall manually via **Windows Settings > Apps > "OpenTelemetry Collector"**.
+
+When IIS tracing is installed, uninstall disables the scheduled task and removes IIS settings owned by the installer before removing its files. If IIS cleanup fails, the task stays disabled and the helper and state remain available for retry. If a running worker still holds instrumentation files open, wait for it to exit and run uninstall again.
 
 ## Configuration Behavior
 

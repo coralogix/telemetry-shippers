@@ -4,6 +4,11 @@ All notable changes to the OTel Installer scripts will be documented in this fil
 
 ## [Unreleased]
 
+## [0.2.10] - 2026-12-18
+
+### Added
+- Windows Supervisor installer accepts `-InstrumentIIS` to automatically onboard supported IIS .NET 10 application pools for tracing and discover new pools on a recurring schedule.
+
 ## [0.2.9] - 2026-12-17
 
 ### Fixed
