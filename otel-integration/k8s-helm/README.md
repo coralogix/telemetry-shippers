@@ -1062,15 +1062,6 @@ per database. Schema entity IDs include both the instance ID and `db.namespace`.
 Each schema snapshot contains at most 300 tables or views and reports truncation.
 Schemas from different databases remain separate, even when their definitions match.
 
-### Overrides
-
-Use `opentelemetry-db-monitoring.config` to override a generated receiver or pipeline. For example, the metrics
-receiver for target `orders` is `postgresql/db_monitoring_postgresql_orders_metrics`.
-
-If you enable Fleet Management with Supervisor, set
-`opentelemetry-db-monitoring.presets.fleetManagement.supervisor.minimalCollectorConfig: false` to keep the DB preset
-in the generated configuration. Minimal mode replaces all collection presets.
-
 ### Verify database monitoring
 
 Run the live PostgreSQL test from `otel-integration/k8s-helm/e2e-test`:
