@@ -1017,8 +1017,8 @@ identity `rds-db:connect`, and grant the database user `rds_iam`. See the
 
 **Inventory identity.** Use `instanceId.aws` as shown in
 [Instance identity](#instance-identity). The RDS DB instance identifier, AWS account,
-and region associate the telemetry with the AWS scan; the preset also sets
-`cloud.platform: aws_rds`. This works with either password or IAM authentication.
+and region associate the telemetry with the AWS scan. This works with either password
+or IAM authentication.
 When using IAM, the authentication region must match the instance region.
 
 For Aurora and RDS Multi-AZ DB clusters, use a separate target and instance endpoint
@@ -1033,11 +1033,14 @@ RDS requires `rds_tools` 1.2 or later and permission to call the function. It fa
 to the configured AWS identity when lookup values are unavailable. The telemetry
 identity remains pinned to the configured instance.
 
-**RDS logs.** The database monitoring preset does not include `rdsLogs` or a built-in
-CloudWatch polling and plan extraction pipeline. Configure the separate CloudWatch
-integration to send RDS logs, including `auto_explain` output. Its handling of
-`auto_explain` plans has not been verified. SQL-based estimated plans remain available.
-Remove `rdsLogs` from target configuration when upgrading.
+**RDS and Aurora logs.** Enable PostgreSQL log exports to CloudWatch Logs for your
+[RDS instance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.Concepts.PostgreSQL.html)
+or [Aurora cluster](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.CloudWatch.Publishing.html).
+Then configure the [Coralogix AWS shipper](https://coralogix.com/docs/external/coralogix-aws-shipper/#cloudwatch-configuration)
+with the CloudWatch log group. For log groups beginning with `/aws/rds/`, the shipper
+automatically adds CloudWatch metadata and tags the logs as `db-logs`; see
+[Automatic metadata for RDS and Aurora](https://coralogix.com/docs/external/coralogix-aws-shipper/#automatic-metadata-for-rds-and-aurora-database-monitoring).
+The handling of `auto_explain` plans through this path has not been verified.
 
 ### Filtering users and databases
 
