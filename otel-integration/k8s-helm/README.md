@@ -1062,27 +1062,6 @@ per database. Schema entity IDs include both the instance ID and `db.namespace`.
 Each schema snapshot contains at most 300 tables or views and reports truncation.
 Schemas from different databases remain separate, even when their definitions match.
 
-### Exporters and events
-
-- Metrics use the exporters from `config.service.pipelines.metrics`. Query events use
-  the exporters from `config.service.pipelines.logs`. Keep those base pipelines
-  configured for the features you enable, even when OTLP is disabled. After the DB
-  pipelines inherit their exporters, the chart removes pipelines without receivers or
-  exporters. This keeps the DB pipelines and any collector self metrics without an
-  unused OTLP receiver.
-- Activity records carry `cx.source.integration.type` set to `db-activity`; query
-  samples, top queries, and SQL-based estimated plans carry `db-statements`. These
-  records share the configured log exporters and their queues.
-  The catalog pipeline preserves any existing integration type. For Coralogix, it sends
-  catalog events with application `resource`, subsystem `catalog`, and the metadata
-  ingress header. Other configured exporters receive catalog events as logs. Remove
-  manually configured `cx-source-integration-type: infra-monitoring-db` headers when
-  upgrading.
-- Query events use `event.name` and `postgresql.queryid`. Plan events carry the plan in
-  `postgresql.query_plan`, with `db.plan.source`, `db.namespace`, and `db.query.text`.
-  Top query events carry no plan. Sample events with SQLCommenter trace context include
-  `trace.id` and `span.id`. Plan events have no trace link.
-
 ### Overrides
 
 Use `opentelemetry-db-monitoring.config` to override a generated receiver or pipeline. For example, the metrics
