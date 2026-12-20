@@ -558,6 +558,7 @@ var expectedTracesSchemaURL = map[string]bool{
 	"https://opentelemetry.io/schemas/1.39.0": false,
 	"https://opentelemetry.io/schemas/1.40.0": false,
 	"https://opentelemetry.io/schemas/1.43.0": false,
+	"https://opentelemetry.io/schemas/1.45.0": false,
 }
 
 var expectedLogsSchemaURL = map[string]bool{
@@ -567,6 +568,7 @@ var expectedLogsSchemaURL = map[string]bool{
 	"https://opentelemetry.io/schemas/1.39.0": false,
 	"https://opentelemetry.io/schemas/1.40.0": false,
 	"https://opentelemetry.io/schemas/1.43.0": false,
+	"https://opentelemetry.io/schemas/1.45.0": false,
 }
 
 var expectedHostEntityAttributes = map[string]expectedValue{
