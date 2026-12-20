@@ -2,6 +2,13 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.411 / 2026-12-18
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.5
+
+#### Changes from opentelemetry-collector 0.145.5:
+- [Fix] Enable raw configuration reporting through the OpAMP Supervisor in both minimal and full Collector configurations.
+
 ### v0.0.410 / 2026-12-18
 
 - [Chore] Bump operator chart and autoinstrumentation images to match OpenTelemetry Operator v0.165.0 (operator chart `0.131.0` -> `0.132.0`).
