@@ -5,7 +5,7 @@ global:
   defaultSubsystemName: "integration"
   logLevel: "info"
   collectionInterval: "30s"
-  version: "0.0.412"
+  version: "0.0.413"
   deploymentEnvironmentName: ""
 
   extensions:
@@ -378,6 +378,8 @@ opentelemetry-agent:
     # Adds the OTLP receiver to the traces, metrics, and logs pipelines.
     otlpReceiver:
       enabled: true
+      # none, sanitize or reject. Active modes require Collector 0.166.0 or later.
+      invalidUTF8: none
     # Configures the agent to receive eBPF profiler profiles from the node-local
     # profiler collector and enrich them with Kubernetes metadata before export.
     profilesCollection:
