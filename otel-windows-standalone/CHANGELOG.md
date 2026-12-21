@@ -2,6 +2,10 @@
 
 ## otel-windows-standalone
 
+### v0.0.93 / 2026-12-21
+
+- [Fix] Publish the Windows chart alongside the Linux and macOS standalone installer fixes.
+
 ### v0.0.92 / 2026-12-21
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.6
