@@ -103,6 +103,7 @@ jobs:
           repositories: fleet-manager-helm-data
           permission-contents: write
           permission-pull-requests: write
+          permission-statuses: read
 
       - name: Checkout Fleet Manager Helm Data
         uses: actions/checkout@v4
