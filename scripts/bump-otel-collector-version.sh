@@ -296,6 +296,29 @@ update_changelog() {
   log_info "  Updated CHANGELOG.md"
 }
 
+# Collector versions pinned outside the chart dependency follow the new Collector chart's appVersion.
+sync_collector_pins() {
+  local chart="$1"
+  local chart_dir="$2"
+  local files pattern
+  case "$chart" in
+  otel-integration) files=("$chart_dir"/values-windows*.yaml) pattern='s/(tag: ")[0-9][0-9.]*(-windows-)/${1}@V@${2}/' ;;
+  otel-linux-standalone) files=("$chart_dir/terraform/variables.tf") pattern='s#download/v[0-9.]+/otelcol-contrib_[0-9.]+_#download/v@V@/otelcol-contrib_@V@_#' ;;
+  otel-macos-standalone) files=("$chart_dir/scripts/install-macos.sh" "$chart_dir/README.md") pattern='s/(OTELCOL_VERSION[^0-9]*)[0-9]+\.[0-9]+\.[0-9]+/${1}@V@/g' ;;
+  *) return 0 ;;
+  esac
+  [[ "$DEPENDENCY_NAME" == "opentelemetry-collector" ]] || return 0
+
+  local app_version
+  app_version=$(helm show chart "$chart_dir/charts/opentelemetry-collector-$NEW_VERSION.tgz" | yq -e '.appVersion') || app_version=""
+  if [[ ! "$app_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    add_chart_warning "$chart" "could not read the Collector appVersion; update its pinned Collector version by hand"
+    return 1
+  fi
+  log_info "  Pinned Collector version: $app_version"
+  perl -pi -e "${pattern//@V@/$app_version}" "${files[@]}"
+}
+
 run_post_commands() {
   local chart="$1"
   local chart_path
@@ -308,7 +331,6 @@ run_post_commands() {
   if [[ "$DRY_RUN" == "true" ]]; then
     if [[ "$chart" == "otel-integration" ]]; then
       log_info "  Would run: helm dependency update"
-      log_info "  Would update values-windows*.yaml image tags to the Collector appVersion"
       log_info "  Would run: .github/scripts/check-helm-golden-renders.sh --update"
     elif [[ "$chart" == "otel-ecs-ec2" ]]; then
       log_info "  Would run: helm dependency update && make all"
@@ -326,17 +348,8 @@ run_post_commands() {
       log_error "  Failed: helm dependency update (exit code: $cmd_exit)"
       add_chart_warning "$chart" "helm dependency update failed"
       has_warning=true
-    elif [[ "$DEPENDENCY_NAME" == "opentelemetry-collector" ]]; then
-      # The Windows values pin "<appVersion>-windows-*" tags, so they follow the Collector chart's appVersion.
-      local app_version
-      app_version=$(helm show chart "$full_path/charts/opentelemetry-collector-$NEW_VERSION.tgz" | yq -e '.appVersion') || app_version=""
-      if [[ "$app_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        log_info "  Windows image tag: ${app_version}-windows-*"
-        sed -i.bak -E "s/(tag: \")[0-9][0-9.]*(-windows-)/\1${app_version}\2/" "$full_path"/values-windows*.yaml && rm -f "$full_path"/values-windows*.yaml.bak
-      else
-        add_chart_warning "$chart" "could not read the Collector appVersion; update values-windows*.yaml tags by hand"
-        has_warning=true
-      fi
+    elif ! sync_collector_pins "$chart" "$full_path"; then
+      has_warning=true
     fi
 
     log_info "  Running Helm render golden files update..."
@@ -355,6 +368,8 @@ run_post_commands() {
       echo "$cmd_output" >&2
       log_error "  Failed: helm dependency update (exit code: $cmd_exit)"
       add_chart_warning "$chart" "helm dependency update failed"
+      has_warning=true
+    elif ! sync_collector_pins "$chart" "$REPO_ROOT/$chart"; then
       has_warning=true
     fi
 
