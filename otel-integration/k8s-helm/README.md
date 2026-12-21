@@ -326,6 +326,29 @@ opentelemetry-cluster-collector:
   mode: deployment
 ```
 
+### Handle invalid UTF-8 in OTLP requests
+
+Set `presets.otlpReceiver.invalidUTF8` on each Collector that receives OTLP. For example, enable sanitization on the node-local agent:
+
+```yaml
+opentelemetry-agent:
+  presets:
+    otlpReceiver:
+      invalidUTF8: sanitize
+```
+
+| Mode             | Receiver behavior                                                                                                                                                                                               |
+|------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `none` (default) | Leaves the Collector's feature-gate defaults in place. Both UTF-8 gates are off by default.                                                                                                                     |
+| `sanitize`       | Replaces each contiguous run of invalid UTF-8 bytes with U+FFFD (�), preserves valid UTF-8 and forwards the full request.                                                                                       |
+| `reject`         | Drops affected telemetry items, forwards unaffected items and reports the rejected count through OTLP partial success. An invalid string in a shared profiles dictionary rejects every profile in that request. |
+
+The policy applies to OTLP/gRPC and OTLP/HTTP protobuf for logs, metrics, traces and profiles in configured pipelines. Use the same setting under any relevant component, including the cluster collector, gateway, receiver, Windows agent and EKS Fargate collectors. The chart passes the gate to direct, OpAMP-supervised and Operator-managed Collectors. Custom OTLP receivers use the same policy. Keep `presets.profilesCollection.enabled` enabled on Collectors that receive profiles.
+
+The policy ships in Collector chart 0.145.8. The `sanitize` and `reject` modes require Collector 0.166.0 or later with the OTLP receiver. Integration chart 0.0.413 pins Collector 0.167.0 for Linux Contrib and the Windows agent. The supervised Contrib image 0.22.0 also packages Collector 0.167.0. The eBPF profiler distribution has OTLP exporters and lacks the OTLP receiver. [Collector 0.166.0 release notes](https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.166.0)
+
+The modes enable the corresponding alpha feature gate, `receiver.otlp.sanitizeInvalidUTF8` or `receiver.otlp.rejectInvalidUTF8`. On direct and supervised Collectors, explicit values for the same gate in `command.extraArgs` take precedence over the preset. If flags enable both gates, strict rejection takes precedence. The OTTL `ToValidUTF8` converter runs separately and applies to fields selected by processor statements.
+
 ## Installing the chart on clusters with mixed operating systems (Linux and Windows)
 
 Installing `otel-integration` is also possible on clusters that support running Windows workloads on Windows node alongside Linux nodes (such as [EKS](https://docs.aws.amazon.com/eks/latest/userguide/windows-support.html), [AKS](https://learn.microsoft.com/en-us/azure/aks/windows-faq?tabs=azure-cli) or [GKE](https://cloud.google.com/kubernetes-engine/docs/how-to/creating-a-cluster-windows)). The collector will be installed on Linux nodes, as these components are supported only on Linux operating systems. Conversely, the agent will be installed on both Linux and Windows nodes as a daemonset, in order to collect metrics for both operating systems. In order to do so, the chart needs to be installed with few adjustments.

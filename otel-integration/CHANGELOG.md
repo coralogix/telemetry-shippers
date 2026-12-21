@@ -2,6 +2,18 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.413 / 2026-12-21
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.8.
+
+#### Changes from opentelemetry-collector 0.145.8:
+
+- [Feat] Add `presets.otlpReceiver.invalidUTF8` with modes `none` (default), `sanitize` and `reject`. Sanitization replaces malformed UTF-8 with U+FFFD and forwards the request. Strict rejection drops affected items and reports them through OTLP partial success. Both opt-in modes require Collector 0.166.0 or later.
+
+#### Changes from opentelemetry-collector 0.145.7:
+
+- [Fix] `presets.spanMetrics` and `presets.spanMetricsMulti`: copy `db.system.name` into `db.system` before the span metrics connectors, so spans that follow the current database semantic conventions get `db_system` on `calls_total` and `duration_ms_*`, as they already do on the `db_*` span metrics.
+
 ### v0.0.412 / 2026-12-21
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.6
