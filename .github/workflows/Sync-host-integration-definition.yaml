@@ -211,7 +211,12 @@ jobs:
             elapsed_time=$((elapsed_time + sleep_interval))
           done
 
-          gh pr merge --delete-branch --admin --squash ${{ env.branch_name }}
+          # The k8s, host and ECS-EC2 syncs merge at once, so a merge can hit "Base branch was modified".
+          for attempt in 1 2 3; do
+            gh pr merge --delete-branch --admin --squash ${{ env.branch_name }} && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 15
+          done
 
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
