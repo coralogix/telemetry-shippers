@@ -809,10 +809,6 @@ deploy the integration:
      -f values-db-monitoring.yaml
    ```
 
-   If you enable Fleet Management with Supervisor, set
-   `presets.fleetManagement.supervisor.minimalCollectorConfig: false` to keep the
-   database pipelines.
-
 5. Verify the data. Within a few minutes of the first collection, query your Coralogix
    account for records carrying the `cx.db.instance.id` you configured. Metrics such as
    `db.server.connection.count` arrive first, on the `60s` interval. Estimated plans
