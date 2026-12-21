@@ -717,7 +717,7 @@ The structured `instanceId` examples below require an integration chart that inc
 `opentelemetry-collector` chart version `0.145.3` or later. Earlier versions use the
 string form. Check the integration chart's dependencies before upgrading.
 
-### Requirements
+### What you need
 
 | Feature                              | Needs                                                                                                                     |
 |--------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
@@ -725,94 +725,100 @@ string form. Check the integration chart's dependencies before upgrading.
 | Write-ahead log (WAL) size metric    | `EXECUTE` on `pg_catalog.pg_ls_waldir()`                                                                                  |
 | Top queries                          | `pg_stat_statements` loaded on the server and created in `connectDatabase`                                                |
 | Query samples and activity snapshots | PostgreSQL 14 or later                                                                                                    |
-| Estimated plans                      | PostgreSQL 16 or later, `pg_stat_statements` created in each selected database, and the plan functions installed (STEP 2) |
+| Estimated plans                      | PostgreSQL 16 or later, `pg_stat_statements` created in each selected database, and the plan functions installed (step 2) |
 
 A database administrator must grant these permissions. The chart does not change the
 database. See the [PostgreSQL receiver prerequisites](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/receiver/postgresqlreceiver/README.md).
 
 ### Install database monitoring
 
-**STEP 1**. Create the monitoring role. As a database administrator, create the role
-the collector logs in as, and grant it `pg_monitor` and `CONNECT` on each database you
-want to monitor. For example:
+Grant the collector access to the database, install the optional plan functions, then
+deploy the integration:
 
-```sql
-CREATE ROLE otel LOGIN PASSWORD '<password>';
-GRANT pg_monitor TO otel;
-GRANT CONNECT ON DATABASE orders TO otel;
-GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_waldir() TO otel;  -- optional, for the WAL size metric
-```
+1. Create the monitoring role. As a database administrator, create the role the
+   collector logs in as, and grant it `pg_monitor` and `CONNECT` on each database you
+   want to monitor:
 
-Top queries and plans read `pg_stat_statements`. Add it to `shared_preload_libraries`
-on the server, then create it in `connectDatabase` and in each database that should get
-plans:
+   ```sql
+   CREATE ROLE otel LOGIN PASSWORD '<password>';
+   GRANT pg_monitor TO otel;
+   GRANT CONNECT ON DATABASE orders TO otel;
+   GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_waldir() TO otel;  -- optional, for the WAL size metric
+   ```
 
-```sql
-CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
-```
+   Top queries and plans read `pg_stat_statements`. Add it to `shared_preload_libraries`
+   on the server, then create it in `connectDatabase` and in each database that should
+   get plans:
 
-For RDS or Aurora with IAM authentication, see [AWS RDS and Aurora](#aws-rds-and-aurora).
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+   ```
 
-**STEP 2**. Install the plan functions (optional). Estimated plans are on by default.
-To get them, download
-[`postgresql-explain.sql`](https://github.com/coralogix/opentelemetry-helm-charts/blob/main/charts/opentelemetry-collector/config/db-monitoring/postgresql-explain.sql)
-and run it once in each database listed in the target's `databases`, or in
-`connectDatabase` if `databases` is omitted. Helm does not run the script:
+   For RDS or Aurora with IAM authentication, see
+   [AWS RDS and Aurora](#aws-rds-and-aurora).
 
-```bash
-curl -O https://raw.githubusercontent.com/coralogix/opentelemetry-helm-charts/main/charts/opentelemetry-collector/config/db-monitoring/postgresql-explain.sql
+2. Install the plan functions. This step is optional, but estimated plans are on by
+   default and the collector sends them only once the functions exist. Download
+   [`postgresql-explain.sql`](https://github.com/coralogix/opentelemetry-helm-charts/blob/main/charts/opentelemetry-collector/config/db-monitoring/postgresql-explain.sql)
+   and run it once in each database listed in the target's `databases`, or in
+   `connectDatabase` if `databases` is omitted. Helm does not run the script:
 
-psql -h orders-db.databases.svc.cluster.local -U postgres \
-  -v owner=app -v monitor=otel -d orders -f postgresql-explain.sql
-```
+   ```bash
+   curl -O https://raw.githubusercontent.com/coralogix/opentelemetry-helm-charts/main/charts/opentelemetry-collector/config/db-monitoring/postgresql-explain.sql
 
-| Variable  | Required | Meaning                                                                                                                                                                                                            |
-|-----------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `owner`   | Yes      | The role that owns the application tables. The functions plan as this role.                                                                                                                                        |
-| `monitor` | Yes      | The monitoring role (the target's `username`).                                                                                                                                                                     |
-| `schemas` | No       | The schemas where the application finds unqualified table names, in `search_path` order. Default: `public`. Example: `-v schemas='shop, public'`. List only schemas that untrusted roles cannot create objects in. |
+   psql -h orders-db.databases.svc.cluster.local -U postgres \
+     -v owner=app -v monitor=otel -d orders -f postgresql-explain.sql
+   ```
 
-Run the script as a role that is a member of `owner` and can grant `pg_read_all_stats`,
-for example a superuser. The script grants `pg_read_all_stats` to `owner`, so the
-functions can see statements that other roles run. To update the functions, run the
-script again. If you skip this step, the collector sends no estimated plans and logs no
-errors. The other SQL signals still work when their prerequisites are met. PostgreSQL
-server log collection does not use these functions.
+   The script takes these variables:
 
-**STEP 3**. Store the password in a Secret. For password authentication, create the
-Secret in the Helm release namespace. The [example values](values-db-monitoring.yaml)
-expect a Secret named `db-monitoring` with an `orders-password` key. Keep credentials out
-of Helm values. For IAM authentication, skip the database password Secret and configure
-the collector workload's AWS identity instead.
+   | Variable  | Required | Meaning                                                                                                                                                                                                            |
+   |-----------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+   | `owner`   | Yes      | The role that owns the application tables. The functions plan as this role.                                                                                                                                        |
+   | `monitor` | Yes      | The monitoring role (the target's `username`).                                                                                                                                                                     |
+   | `schemas` | No       | The schemas where the application finds unqualified table names, in `search_path` order. Default: `public`. Example: `-v schemas='shop, public'`. List only schemas that untrusted roles cannot create objects in. |
 
-**STEP 4**. Configure and deploy the integration. Start with
-[values-db-monitoring.yaml](values-db-monitoring.yaml). Set the target host, monitoring
-role, instance identity, and monitored databases. Set `global.clusterName` to the cluster
-running the database. The example preserves the `coralogix-keys` Secret reference for
-export. Helm replaces the `extraEnvs` list, so preserve that reference when adding a
-database password reference.
+   Run the script as a role that is a member of `owner` and can grant
+   `pg_read_all_stats`, for example a superuser. The script grants `pg_read_all_stats`
+   to `owner`, so the functions can see statements that other roles run. To update the
+   functions, run the script again. If you skip this step, the collector sends no
+   estimated plans and logs no errors. The other SQL signals still work when their
+   prerequisites are met. PostgreSQL server log collection does not use these functions.
 
-For Kubernetes, `instanceId.kubernetes` derives the identity and workload metadata. For
-RDS or Aurora, use `instanceId.aws` and identify a single DB instance. See
-[Instance identity](#instance-identity) for examples and endpoint requirements.
+3. Store the password in a Secret. For password authentication, create the Secret in the
+   Helm release namespace. The [example values](values-db-monitoring.yaml) expect a
+   Secret named `db-monitoring` with an `orders-password` key. Keep credentials out of
+   Helm values. For IAM authentication, skip the database password Secret and configure
+   the collector workload's AWS identity instead.
 
-```bash
-helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
-  --namespace <namespace> \
-  -f custom-values.yaml \
-  -f values-db-monitoring.yaml
-```
+4. Configure and deploy the integration. Start with
+   [values-db-monitoring.yaml](values-db-monitoring.yaml). Set the target host,
+   monitoring role, instance identity, and monitored databases. Set `global.clusterName`
+   to the cluster running the database. The example preserves the `coralogix-keys`
+   Secret reference for export. Helm replaces the `extraEnvs` list, so preserve that
+   reference when adding a database password reference.
 
-If you enable Fleet Management with Supervisor, set
-`presets.fleetManagement.supervisor.minimalCollectorConfig: false` to keep the database
-pipelines.
+   For Kubernetes, `instanceId.kubernetes` derives the identity and workload metadata.
+   For RDS or Aurora, use `instanceId.aws` and identify a single DB instance. See
+   [Instance identity](#instance-identity) for examples and endpoint requirements.
 
-**STEP 5**. Verify the data. Within a few minutes of the first collection, query your
-Coralogix account for records carrying the `cx.db.instance.id` you configured. Metrics
-such as `db.server.connection.count` arrive first, on the `60s` interval. Estimated plans
-arrive as `db.server.query_plan` events after the first `5m` run, and only once the plan
-functions from STEP 2 are installed. PostgreSQL server logs carry
-`cx.source.integration.type: db-logs`.
+   ```bash
+   helm upgrade --install otel-coralogix-integration coralogix/otel-integration \
+     --namespace <namespace> \
+     -f custom-values.yaml \
+     -f values-db-monitoring.yaml
+   ```
+
+   If you enable Fleet Management with Supervisor, set
+   `presets.fleetManagement.supervisor.minimalCollectorConfig: false` to keep the
+   database pipelines.
+
+5. Verify the data. Within a few minutes of the first collection, query your Coralogix
+   account for records carrying the `cx.db.instance.id` you configured. Metrics such as
+   `db.server.connection.count` arrive first, on the `60s` interval. Estimated plans
+   arrive as `db.server.query_plan` events after the first `5m` run, and only once the
+   plan functions from step 2 are installed. PostgreSQL server logs carry
+   `cx.source.integration.type: db-logs`.
 
 ### Target settings
 
@@ -845,7 +851,9 @@ Use exactly one `instanceId.kubernetes` or `instanceId.aws` block. A block is en
 when present unless `enabled: false`. The preset derives `cx.db.instance.id` and the
 corresponding resource attributes. A string remains supported for existing setups.
 
-**Kubernetes.** For a database running in a StatefulSet:
+#### Kubernetes
+
+For a database running in a StatefulSet:
 
 ```yaml
 # In a target under opentelemetry-db-monitoring.presets.dbMonitoring.postgresql:
@@ -869,8 +877,9 @@ the actual workload name explicitly. For a Deployment or DaemonSet, use
 attribute. This identity must match the PostgreSQL pod's workload for server logs and
 DB monitoring data to join.
 
-**AWS RDS and Aurora.** Choose exactly one of an instance ARN, an instance endpoint,
-or explicit attributes:
+#### RDS and Aurora
+
+Choose exactly one of an instance ARN, an instance endpoint, or explicit attributes:
 
 ```yaml
 # In a target under opentelemetry-db-monitoring.presets.dbMonitoring.postgresql:
@@ -930,32 +939,34 @@ read session states for all users.
 ### Estimated plans
 
 The collector does not run EXPLAIN itself. It calls the `otel.explain_top` and
-`otel.explain_running` functions in each selected database (see STEP 2 of
+`otel.explain_running` functions in each selected database (see step 2 of
 [Install database monitoring](#install-database-monitoring)) and sends each plan as a
-`db.server.query_plan` event.
+`db.server.query_plan` event. What that means for safety, coverage, and content:
 
-- **Safe by design.** The functions plan as the table owner, so the monitoring role needs
-  no access to application tables. They never execute a statement: they run
-  `EXPLAIN (GENERIC_PLAN)` without `ANALYZE` in a read-only transaction.
-- **What gets planned.** `SELECT`, `TABLE`, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `WITH`,
-  and `VALUES` statements. Text that does not parse, such as `interval $1` or
+- The functions plan as the table owner, so the monitoring role needs no access to
+  application tables. They never execute a statement: they run `EXPLAIN (GENERIC_PLAN)`
+  without `ANALYZE` in a read-only transaction.
+- Plans cover `SELECT`, `TABLE`, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `WITH`, and
+  `VALUES` statements. Text that does not parse, such as `interval $1` or
   `EXTRACT($1 FROM x)`, is repaired before planning. Running statements are planned from
   their normalized text in `pg_stat_statements`, so their plans contain no values.
-- **What gets skipped.** A statement whose table is locked for more than `1s`, and the
+- A statement is skipped when its table is locked for more than `1s`, along with the
   statements of the monitoring role and of every role it can switch to with `SET ROLE`.
   Plans carry no user, so `excludeUsers` does not apply to them.
-- **Plan content.** Quoted values, for example from a view's conditions, are masked as
-  `'?'`. Plans longer than 24 KB are cut. Plans carry no trace link, because
-  `pg_stat_statements` keeps only the text of the first execution.
-- **Not installed yet.** The collector calls a function only when it exists and the
-  monitoring role can run it. Until then, the collector sends no plans, and neither the
-  collector nor the database logs errors. To check whether the functions are present, run
-  `\df otel.explain_*` in each selected database.
+- Quoted values, for example from a view's conditions, are masked as `'?'`. Plans longer
+  than 24 KB are cut. Plans carry no trace link, because `pg_stat_statements` keeps only
+  the text of the first execution.
+- The collector calls a function only when it exists and the monitoring role can run it.
+  Until then, the collector sends no plans, and neither the collector nor the database
+  logs errors. To check whether the functions are present, run `\df otel.explain_*` in
+  each selected database.
 
 Plan events set `db.plan.source` to `statements` or `activity`. To turn plans off, set
 `queryPlans.enabled: false` on the target.
 
-**Other function names.** If the functions are installed under other names, set
+#### Use other function names
+
+If the functions are installed under other names, set
 `queryPlans.topFunction` and `queryPlans.runningFunction` on the target. Each name
 must be a lowercase `schema.function` name using letters, digits, or underscores.
 Each function must take one `int` argument and return
@@ -1047,17 +1058,20 @@ for example `500ms`. Set `auto_explain.log_format = json` for JSON plans.
 needed. Server log collection does not use the SQL functions for estimated plans.
 
 Use `maxRecombineLogSize` and `maxBatchSize` under `presets.logsCollection` to tune
-multiline recombination. Records larger than 32,000 bytes are truncated on ingestion,
-even when the collector sends the full plan.
+multiline recombination.
 
 ### AWS RDS and Aurora
 
-**IAM authentication.** Set the database user in `username` and the AWS region in
+#### IAM authentication
+
+Set the database user in `username` and the AWS region in
 `auth.aws_iam.region`. Use the RDS endpoint and TLS. Give the collector workload's IAM
 identity `rds-db:connect`, and grant the database user `rds_iam`. See the
 [AWS IAM database auth extension](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/extension/dbauth/awsiamdbauthextension/README.md).
 
-**Inventory identity.** Use `instanceId.aws` as shown in
+#### Inventory identity
+
+Use `instanceId.aws` as shown in
 [Instance identity](#instance-identity). The RDS DB instance identifier, AWS account,
 and region associate the telemetry with the AWS scan. This works with either password
 or IAM authentication.
@@ -1075,7 +1089,9 @@ RDS requires `rds_tools` 1.2 or later and permission to call the function. It fa
 to the configured AWS identity when lookup values are unavailable. The telemetry
 identity remains pinned to the configured instance.
 
-**RDS and Aurora logs.** Enable PostgreSQL log exports to CloudWatch Logs for your
+#### RDS and Aurora logs
+
+Enable PostgreSQL log exports to CloudWatch Logs for your
 [RDS instance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.Concepts.PostgreSQL.html)
 or [Aurora cluster](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.CloudWatch.Publishing.html).
 Then configure the [Coralogix AWS shipper](https://coralogix.com/docs/external/coralogix-aws-shipper/#cloudwatch-configuration)
@@ -1085,12 +1101,12 @@ automatically adds CloudWatch metadata and tags the logs as `db-logs`; see
 
 ### Filtering users and databases
 
-- **Users.** By default, the preset filters out query events and activity snapshots
+- **Users**: by default, the preset filters out query events and activity snapshots
   for the monitoring role, `otel`, `rdsadmin`, and `otel_catalog`. Set
   `excludeUsers` to replace the list, or `excludeUsers: []` to turn user filtering off.
   Activity snapshots exclude these users in SQL. Query samples and top queries are
   filtered after collection, so excluded users can still count toward receiver limits.
-- **Databases.** Set `excludeDatabases` to exclude logical databases from native metrics,
+- **Databases**: set `excludeDatabases` to exclude logical databases from native metrics,
   top queries, native samples, and per-database table and schema receivers. The default
   excludes `rdsadmin` for targets with an RDS endpoint, IAM database auth, or
   `cloud.platform: aws_rds`. Set `excludeDatabases: []` to clear it.
