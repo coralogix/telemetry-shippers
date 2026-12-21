@@ -50,7 +50,7 @@ When `presets.coralogixExporter.pipelines` lists pipelines explicitly, add `prof
 
 ## Deployment details
 - Ubuntu Jammy (22.04) EC2 instance in `eu-west-1`
-- Collector installed from the `.deb` package: `v0.165.0`
+- Collector installed from the `.deb` package: `v0.167.0`
 - Service managed by systemd (`otelcol-contrib.service`)
 - Bootstrap script refuses to finish unless `systemctl is-active` reports success
 - All AWS resource names include the `eco-system` prefix for traceability
