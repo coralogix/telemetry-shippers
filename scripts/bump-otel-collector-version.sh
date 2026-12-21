@@ -301,6 +301,7 @@ sync_collector_pins() {
   local chart="$1"
   local chart_dir="$2"
   local files pattern
+  # shellcheck disable=SC2016 # ${1} is a perl capture group, not a shell variable
   case "$chart" in
   otel-integration) files=("$chart_dir"/values-windows*.yaml) pattern='s/(tag: ")[0-9][0-9.]*(-windows-)/${1}@V@${2}/' ;;
   otel-linux-standalone) files=("$chart_dir/terraform/variables.tf") pattern='s#download/v[0-9.]+/otelcol-contrib_[0-9.]+_#download/v@V@/otelcol-contrib_@V@_#' ;;
