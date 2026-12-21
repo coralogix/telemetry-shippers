@@ -21,6 +21,10 @@
 .PARAMETER InstrumentIIS
     Automatically configure supported IIS application pools and rescan periodically. Requires -Supervisor.
 
+.PARAMETER IISAppPools
+    Exact IIS application pool names to instrument. Requires -InstrumentIIS.
+    An existing list remains in effect if the option is omitted on reinstall.
+
 .PARAMETER RecycleNewIISPools
     Allow newly configured running IIS pools to recycle for immediate instrumentation.
 
@@ -159,6 +163,8 @@ param(
 
     [switch]$InstrumentIIS,
 
+    [string[]]$IISAppPools,
+
     [switch]$RecycleNewIISPools,
 
     [ValidateRange(1, 1440)]
@@ -244,6 +250,8 @@ $IIS_TASK_NAME = "Coralogix IIS Instrumentation"
 $IIS_INSTALL_DIR = "${env:ProgramFiles}\Coralogix IIS Instrumentation"
 $IIS_INSTRUMENTATION_HOME = Join-Path $IIS_INSTALL_DIR "dotnet-v1.20.0"
 $IIS_STATE_DIR = Join-Path $IIS_INSTALL_DIR "state"
+$IIS_POOL_ALLOWLIST_PATH = Join-Path $IIS_INSTALL_DIR "pool-allowlist.json"
+$EXPLICIT_IIS_POOL_LIST = $PSBoundParameters.ContainsKey('IISAppPools')
 $IIS_SCRIPT_NAME = "coralogix-iis-instrumentation.ps1"
 $IIS_SCRIPT_PATH = Join-Path $IIS_INSTALL_DIR $IIS_SCRIPT_NAME
 $IIS_POWERSHELL = "${env:SystemRoot}\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -312,6 +320,7 @@ Options:
                                     (config is managed by the OpAMP server)
     -InstrumentIIS                  Configure supported IIS pools and rescan periodically
                                     (requires -Supervisor)
+    -IISAppPools <names>             Restrict instrumentation to exact IIS pool names
     -RecycleNewIISPools             Allow recycling newly configured running IIS pools
     -IISScanIntervalMinutes <n>     Minutes between IIS scans (default: 5)
     -DisablePackageUpgrades         Disable Collector package upgrades in Supervisor mode
@@ -692,11 +701,53 @@ function Get-EmptyCollectorConfig {
 
     $traceReceiver = "nop"
     $traceExporter = "nop"
+    $metricReceiver = "nop"
+    $metricExporter = "nop"
+    $traceProcessors = ""
+    $metricProcessors = ""
+    $iisSpanMetrics = ""
     $iisReceiver = ""
     $iisExporter = ""
     if ($IISInstrumentation) {
         $traceReceiver = "otlp/iis"
-        $traceExporter = "coralogix/iis"
+        $traceExporter = "coralogix/iis, spanmetrics/iis"
+        $metricReceiver = "spanmetrics/iis"
+        $metricExporter = "coralogix/iis"
+        $traceProcessors = "`n      processors: [transform/iis_http_method]"
+        $metricProcessors = "`n      processors: [transform/iis_spanmetrics_status]"
+        $iisSpanMetrics = @'
+
+connectors:
+  spanmetrics/iis:
+    namespace: ""
+    add_resource_attributes: true
+    aggregation_cardinality_limit: 50000
+    dimensions:
+      - name: http.method
+      - name: http.response.status_code
+    histogram:
+      unit: ms
+      explicit:
+        buckets: [1ms, 4ms, 10ms, 20ms, 50ms, 100ms, 200ms, 500ms, 1s, 2s, 5s]
+    metrics_flush_interval: 30s
+    metrics_expiration: 5m
+
+processors:
+  transform/iis_http_method:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["http.method"], attributes["http.request.method"]) where attributes["http.method"] == nil and attributes["http.request.method"] != nil
+  transform/iis_spanmetrics_status:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(attributes["status.code"], "STATUS_CODE_ERROR") where attributes["status.code"] == nil and attributes["otel.status_code"] == "ERROR"
+          - set(attributes["status.code"], "STATUS_CODE_OK") where attributes["status.code"] == nil and attributes["otel.status_code"] == "OK"
+          - set(attributes["status.code"], "STATUS_CODE_UNSET") where attributes["status.code"] == nil and (attributes["otel.status_code"] == "UNSET" or attributes["otel.status_code"] == nil)
+'@
         $iisReceiver = @'
 
   otlp/iis:
@@ -721,6 +772,7 @@ receivers:
 
 exporters:
   nop:$iisExporter
+$iisSpanMetrics
 
 extensions:
   health_check:
@@ -735,11 +787,11 @@ service:
       encoding: json
   pipelines:
     traces:
-      receivers: [$traceReceiver]
+      receivers: [$traceReceiver]$traceProcessors
       exporters: [$traceExporter]
     metrics:
-      receivers: [nop]
-      exporters: [nop]
+      receivers: [$metricReceiver]$metricProcessors
+      exporters: [$metricExporter]
     logs:
       receivers: [nop]
       exporters: [nop]
@@ -788,9 +840,29 @@ function Install-IISInstrumentationFiles {
     }
 }
 
+function Disable-IISInstrumentationTask {
+    param($Task)
+
+    $Task | Disable-ScheduledTask -ErrorAction Stop | Out-Null
+    $scheduler = New-Object -ComObject Schedule.Service
+    $scheduler.Connect()
+    $registeredTask = $scheduler.GetFolder('\').GetTask($IIS_TASK_NAME)
+    $deadline = (Get-Date).AddMinutes(1)
+    while ($registeredTask.GetInstances(0).Count -gt 0) {
+        if ((Get-Date) -ge $deadline) {
+            throw "IIS reconciliation is still running. The task is disabled; retry once reconciliation finishes."
+        }
+        Start-Sleep -Seconds 1
+    }
+}
+
 function Register-IISInstrumentationTask {
+    param([switch]$RestrictPools)
     $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -InstrumentationHome "{1}" -StateDirectory "{2}"' -f
         $IIS_SCRIPT_PATH, $IIS_INSTRUMENTATION_HOME, $IIS_STATE_DIR
+    if ($RestrictPools) {
+        $arguments += ' -PoolAllowlistPath "{0}"' -f $IIS_POOL_ALLOWLIST_PATH
+    }
     if ($RecycleNewIISPools) {
         $arguments += ' -Recycle'
     }
@@ -816,17 +888,7 @@ function Uninstall-IISInstrumentation {
     }
 
     if ($task) {
-        $task | Disable-ScheduledTask -ErrorAction Stop | Out-Null
-        $scheduler = New-Object -ComObject Schedule.Service
-        $scheduler.Connect()
-        $registeredTask = $scheduler.GetFolder('\').GetTask($IIS_TASK_NAME)
-        $deadline = (Get-Date).AddMinutes(1)
-        while ($registeredTask.GetInstances(0).Count -gt 0) {
-            if ((Get-Date) -ge $deadline) {
-                throw "IIS reconciliation is still running. The task is disabled; retry uninstall once reconciliation finishes."
-            }
-            Start-Sleep -Seconds 1
-        }
+        Disable-IISInstrumentationTask $task
     }
 
     if (Test-Path -LiteralPath $IIS_SCRIPT_PATH -PathType Leaf) {
@@ -2112,8 +2174,15 @@ function Main {
     if ($InstrumentIIS -and -not $Supervisor) {
         Write-Error "-InstrumentIIS requires -Supervisor."
     }
-    if (-not $InstrumentIIS -and ($RecycleNewIISPools -or $IISScanIntervalMinutes -ne 5)) {
-        Write-Error "-RecycleNewIISPools and -IISScanIntervalMinutes require -InstrumentIIS."
+    if (-not $InstrumentIIS -and ($EXPLICIT_IIS_POOL_LIST -or $RecycleNewIISPools -or $IISScanIntervalMinutes -ne 5)) {
+        Write-Error "-IISAppPools, -RecycleNewIISPools and -IISScanIntervalMinutes require -InstrumentIIS."
+    }
+    if ($EXPLICIT_IIS_POOL_LIST) {
+        if ($IISAppPools.Count -eq 0 -or @($IISAppPools | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
+            Write-Error "-IISAppPools requires at least one nonblank pool name."
+        }
+        $seenPools = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $IISAppPools = @($IISAppPools | Where-Object { $seenPools.Add($_) })
     }
 
     if ($Supervisor -and $Config) {
@@ -2291,11 +2360,36 @@ function Main {
         
         try {
             if ($InstrumentIIS) {
+                $existingIISTask = Get-ScheduledTask -TaskName $IIS_TASK_NAME -TaskPath '\' -ErrorAction SilentlyContinue
+                $restrictIISPools = $EXPLICIT_IIS_POOL_LIST -or (Test-Path -LiteralPath $IIS_POOL_ALLOWLIST_PATH) -or
+                    ($existingIISTask.Actions.Arguments -match ' -PoolAllowlistPath ')
+                if ($existingIISTask) {
+                    Disable-IISInstrumentationTask $existingIISTask
+                }
                 Install-IISInstrumentationFiles
+                if ($EXPLICIT_IIS_POOL_LIST) {
+                    $temporary = "$IIS_POOL_ALLOWLIST_PATH.$([guid]::NewGuid().ToString('N')).tmp"
+                    try {
+                        $json = ConvertTo-Json -InputObject $IISAppPools -Compress
+                        [IO.File]::WriteAllText($temporary, $json, [Text.UTF8Encoding]::new($false))
+                        if ([IO.File]::Exists($IIS_POOL_ALLOWLIST_PATH)) {
+                            [IO.File]::Replace($temporary, $IIS_POOL_ALLOWLIST_PATH, [NullString]::Value)
+                        }
+                        else {
+                            [IO.File]::Move($temporary, $IIS_POOL_ALLOWLIST_PATH)
+                        }
+                    }
+                    finally {
+                        [IO.File]::Delete($temporary)
+                    }
+                }
+                elseif ($restrictIISPools -and -not (Test-Path -LiteralPath $IIS_POOL_ALLOWLIST_PATH -PathType Leaf)) {
+                    throw "The configured IIS pool allowlist is missing. Rerun with -IISAppPools to restore it."
+                }
             }
             Install-Supervisor -SupervisorVer $supervisorVer -CollectorVer $collectorVer -Arch $arch -MsiPath $SupervisorMsi
             if ($InstrumentIIS) {
-                Register-IISInstrumentationTask
+                Register-IISInstrumentationTask -RestrictPools:$restrictIISPools
             }
         }
         catch {

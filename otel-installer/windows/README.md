@@ -171,9 +171,13 @@ On an x64 IIS 10 host, use **64-bit Windows PowerShell as Administrator**:
 $u='https://github.com/coralogix/telemetry-shippers/releases/latest/download/coralogix-otel-collector.ps1'; $f="$env:TEMP\coralogix-otel-collector.ps1"; Invoke-WebRequest -Uri $u -OutFile $f -UseBasicParsing; $env:CORALOGIX_DOMAIN='<your-domain>'; $env:CORALOGIX_PRIVATE_KEY='<your-private-key>'; & $f -Supervisor -InstrumentIIS
 ```
 
-The installer starts the **Coralogix IIS Instrumentation** scheduled task as SYSTEM and repeats discovery every five minutes. It configures dedicated IIS pools for framework-dependent, in-process ASP.NET Core apps running on x64 .NET 10. Pools with existing instrumentation, shared pools and unsupported applications are skipped. By default, a running worker defers pool configuration until a scan finds the pool idle. Use `-RecycleNewIISPools` to allow newly discovered pools with running workers to be configured and recycled.
+For a targeted pilot, add `-IISAppPools 'Checkout'`. Pass several exact pool names as a PowerShell array, for example `-IISAppPools @('Checkout', 'Catalog')`. The installer retains an existing list on reinstall unless a replacement list is supplied. A fresh install with no list scans every eligible pool. Hosts using IIS Shared Configuration are skipped because changing one pool could affect multiple servers.
 
-The generated base Collector config sends traces received at `http://127.0.0.1:4318/v1/traces` to Coralogix under the `windows-iis` application with the service name as the subsystem. Keep this listener and a trace pipeline to Coralogix when supplying a custom base config or when merging a Fleet Management config. Pool identities need read and execute access to the instrumentation package under `%ProgramFiles%\Coralogix IIS Instrumentation`.
+The installer starts the **Coralogix IIS Instrumentation** scheduled task as SYSTEM and scans every five minutes by default. Use `-IISScanIntervalMinutes` to change the interval. The task configures dedicated pools for framework-dependent, in-process ASP.NET Core apps running on x64 .NET 10. It skips shared pools, unsupported applications and existing instrumentation. By default, a running worker defers activation until a scan finds the pool idle. Use `-RecycleNewIISPools` to allow recycling newly configured running pools. If a managed pool becomes ineligible, the task removes its own matching settings so new workers do not inherit them. IIS may recycle a worker when configuration changes.
+
+The generated base config receives traces at `http://127.0.0.1:4318/v1/traces` and sends traces and derived request, error and latency metrics to Coralogix under the `windows-iis` application. A custom base config takes precedence. Keep the local OTLP HTTP receiver and a trace pipeline to Coralogix, and include a span-metrics pipeline for APM when supplying a custom base or Fleet Management config. Pool identities need read and execute access to the instrumentation package under `%ProgramFiles%\Coralogix IIS Instrumentation`.
+
+The task checks the local OTLP receiver before activation. A managed pool means its startup configuration matches. Verify trace delivery and APM metrics with a request to the instrumented app. During uninstall, if a previous worker stays running, wait for it to exit or recycle just that pool, then retry uninstall. The installer keeps the package until the old worker has stopped.
 
 When running from a repository checkout, keep `coralogix-iis-instrumentation.ps1` alongside the installer. The published installer includes its matching helper.
 
@@ -191,6 +195,10 @@ Get-Content "$env:ProgramFiles\Coralogix IIS Instrumentation\state\latest-run.js
 | `-MemoryLimit <MiB>`                    | Total memory in MiB to allocate (default: 512)                   |
 | `-ListenInterface <ip>`                 | Network interface for receivers (default: 127.0.0.1)             |
 | `-Supervisor`                           | Install with OpAMP Supervisor mode                               |
+| `-InstrumentIIS`                        | Enable recurring IIS instrumentation in Supervisor mode          |
+| `-IISAppPools <names>`                   | Restrict activation to exact pool names                          |
+| `-RecycleNewIISPools`                   | Allow recycling newly configured running pools                   |
+| `-IISScanIntervalMinutes <minutes>`      | IIS scan interval from 1 to 1440 minutes (default 5)              |
 | `-DisablePackageUpgrades`               | Disable Collector package upgrades in Supervisor mode            |
 | `-SupervisorVersion <version>`          | Supervisor version (supervisor mode only)                        |
 | `-CollectorVersion <version>`           | Collector version (supervisor mode only)                         |

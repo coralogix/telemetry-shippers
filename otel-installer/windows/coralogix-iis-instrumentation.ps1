@@ -9,6 +9,8 @@ param(
     [Parameter(Mandatory)]
     [string]$StateDirectory,
 
+    [string]$PoolAllowlistPath,
+
     [switch]$Recycle,
     [switch]$Uninstall
 )
@@ -39,7 +41,44 @@ if ((Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\InetStp').MajorVers
     throw 'IIS instrumentation requires IIS 10.'
 }
 
+# ServerManager follows IIS configuration redirection. Reject it before opening a writer.
+function Assert-LocalIISConfiguration {
+    $redirectionFile = Join-Path $env:windir 'System32\inetsrv\config\redirection.config'
+    $redirection = [System.Xml.XmlDocument]::new()
+    $redirection.XmlResolver = $null
+    $redirection.Load($redirectionFile)
+    $configurationRedirection = $redirection.SelectSingleNode('/configuration/configurationRedirection')
+    if ($null -eq $configurationRedirection) {
+        throw 'Cannot determine whether IIS Shared Configuration is enabled.'
+    }
+    $redirectionEnabled = $configurationRedirection.GetAttribute('enabled')
+    if ($redirectionEnabled -notin '', 'false') {
+        throw 'IIS Shared Configuration is enabled or cannot be verified. No IIS settings were changed.'
+    }
+}
+
+Assert-LocalIISConfiguration
+
 Add-Type -Path (Join-Path $env:windir 'System32\inetsrv\Microsoft.Web.Administration.dll')
+
+$allowedPools = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+if ($PoolAllowlistPath -and -not $Uninstall) {
+    $allowlist = Get-Content -LiteralPath $PoolAllowlistPath -Raw -Encoding UTF8
+    if ($allowlist.TrimStart() -notmatch '^\[') {
+        throw 'The IIS pool allowlist must be a JSON array of pool names.'
+    }
+    # Windows PowerShell returns the JSON array as a single pipeline object.
+    [object[]]$poolNames = ConvertFrom-Json -InputObject $allowlist
+    if ($null -eq $poolNames -or $poolNames.Count -eq 0) {
+        throw 'The IIS pool allowlist must contain at least one pool name.'
+    }
+    foreach ($poolName in $poolNames) {
+        if ($poolName -isnot [string] -or [string]::IsNullOrWhiteSpace($poolName)) {
+            throw 'The IIS pool allowlist must contain only non-empty strings.'
+        }
+        [void]$allowedPools.Add($poolName)
+    }
+}
 
 $apmPattern = 'dynatrace|oneagent|appdynamics|appd_agent|datadog|new.?relic|elastic.?apm|contrast.?security|application.?insights|status.?monitor|splunk.?otel|instana|signalfx|opentelemetry'
 $startupPattern = '^(?:COR_|CORECLR_|OTEL_|DD_|DT_|NEW_RELIC_|NEWRELIC_|APPDYNAMICS_|ELASTIC_APM_|SPLUNK_|APPLICATIONINSIGHTS_|APPINSIGHTS_|COMPlus_|DOTNET_(?:.*PROFIL|.*DIAGNOSTIC|.*STARTUP|ADDITIONAL_DEPS$|SHARED_STORE$|HOST_PATH$|ROOT|ROLL_FORWARD))'
@@ -128,8 +167,9 @@ function Get-JsonProperty {
 }
 
 function Assert-CleanApplication {
-    param($Manager, $Target)
+    param($Manager, $Target, $OwnedSettings = @())
     $pool = $Target.Pool
+    $agentDirectory = $InstrumentationHome.TrimEnd('\') + '\'
     if ($pool.Enable32BitAppOnWin64 -or $pool.ManagedRuntimeVersion -ne '' -or
         $pool.ManagedPipelineMode -ne 'Integrated' -or $pool.ProcessModel.MaxProcesses -ne 1) {
         throw 'Requires an x64 Integrated pool with No Managed Code and one worker process.'
@@ -163,7 +203,14 @@ function Assert-CleanApplication {
         throw 'Requires effective in-process ANCM configuration that launches the shared dotnet host.'
     }
     Assert-CleanNames (Get-VariableNames ($ancm.GetCollection('environmentVariables'))) 'effective ANCM configuration'
-    Assert-CleanNames (Get-VariableNames ($pool.GetCollection('environmentVariables'))) "pool '$($pool.Name)'"
+    $poolVariables = $pool.GetCollection('environmentVariables')
+    $foreignVariables = foreach ($variable in $poolVariables) {
+        $name = [string]$variable.GetAttributeValue('name')
+        if ($name -notin $OwnedSettings) {
+            $name
+        }
+    }
+    Assert-CleanNames $foreignVariables "pool '$($pool.Name)'"
     $handlers = $configuration.GetSection('system.webServer/handlers').GetCollection()
     if (-not @($handlers | Where-Object { ($_.GetAttributeValue('modules') -split '\s*,\s*') -contains 'AspNetCoreModuleV2' }).Count) {
         throw 'The effective handler configuration does not use AspNetCoreModuleV2.'
@@ -219,14 +266,28 @@ function Assert-CleanApplication {
 
     foreach ($worker in $pool.WorkerProcesses) {
         if ($worker.State -ne 'Running') {
+            if ($OwnedSettings.Count -gt 0) {
+                continue
+            }
             throw 'Wait for the IIS worker to finish changing state.'
         }
-        $process = Get-Process -Id $worker.ProcessId
+        $process = Get-Process -Id $worker.ProcessId -ErrorAction SilentlyContinue
+        if ($null -eq $process) {
+            continue
+        }
         try {
+            if ($process.HasExited) {
+                continue
+            }
             if ($process.Path -ine (Join-Path $env:windir 'System32\inetsrv\w3wp.exe')) {
                 throw 'The worker does not use the x64 IIS executable.'
             }
             foreach ($module in $process.Modules) {
+                if ('CORECLR_PROFILER_PATH_64' -in $OwnedSettings -and 'OTEL_DOTNET_AUTO_HOME' -in $OwnedSettings -and
+                    $module.ModuleName -like 'OpenTelemetry.*' -and
+                    $module.FileName.StartsWith($agentDirectory, [StringComparison]::OrdinalIgnoreCase)) {
+                    continue
+                }
                 if ($module.ModuleName -match "$apmPattern|profiler" -or $module.ModuleName -eq 'clr.dll') {
                     throw "The worker has loaded '$($module.ModuleName)'."
                 }
@@ -234,6 +295,11 @@ function Assert-CleanApplication {
                 if ($module.ModuleName -eq 'coreclr.dll' -and $module.FileName -notmatch $expectedRuntime) {
                     throw 'The worker has loaded a CoreCLR outside the x64 .NET 10 shared runtime.'
                 }
+            }
+        }
+        catch {
+            if (-not $process.HasExited) {
+                throw
             }
         }
         finally {
@@ -314,6 +380,10 @@ function Read-PoolState {
             throw "Unexpected owned setting '$($variable.Name)' in '$Path'."
         }
     }
+    if (-not $state.PSObject.Properties['ActivationWorkers']) {
+        $state | Add-Member -NotePropertyName ActivationWorkers -NotePropertyValue @()
+        $state | Add-Member -NotePropertyName ActivationRecycleRequested -NotePropertyValue $false
+    }
     $state
 }
 
@@ -349,8 +419,129 @@ function New-PoolResult {
     }
 }
 
+function Test-TraceReceiver {
+    try {
+        $request = [Net.HttpWebRequest]::Create($settings.OTEL_EXPORTER_OTLP_ENDPOINT + '/v1/traces')
+        $request.Method = 'POST'
+        $request.ContentType = 'application/x-protobuf'
+        $request.ContentLength = 0
+        $request.Proxy = $null
+        $request.AllowAutoRedirect = $false
+        $request.Timeout = 2000
+        $request.ReadWriteTimeout = 2000
+        $response = $request.GetResponse()
+        try {
+            $mediaType = ($response.ContentType -split ';', 2)[0]
+            return ([int]$response.StatusCode -eq 200 -and $mediaType -eq 'application/x-protobuf')
+        }
+        finally {
+            $response.Dispose()
+        }
+    }
+    catch [Net.WebException] {
+        if ($null -ne $_.Exception.Response) {
+            $_.Exception.Response.Dispose()
+        }
+        return $false
+    }
+}
+
+function Get-WorkerIdentities {
+    param($Workers)
+    foreach ($worker in $Workers) {
+        $process = Get-Process -Id $worker.ProcessId -ErrorAction SilentlyContinue
+        if ($null -ne $process) {
+            try {
+                [pscustomobject]@{ Id = $process.Id; Start = $process.StartTime.ToUniversalTime().Ticks }
+            }
+            finally {
+                $process.Dispose()
+            }
+        }
+    }
+}
+
+function Get-RemainingWorkerIds {
+    param($Identities)
+    foreach ($previous in $Identities) {
+        $process = Get-Process -Id $previous.Id -ErrorAction SilentlyContinue
+        if ($null -ne $process) {
+            try {
+                if ($process.StartTime.ToUniversalTime().Ticks -eq $previous.Start) {
+                    $process.Id
+                }
+            }
+            finally {
+                $process.Dispose()
+            }
+        }
+    }
+}
+
+function Request-PoolRecycle {
+    param([string]$PoolName, [int[]]$PreviousWorkerIds)
+    # Reopen the pool after committing settings. IIS itself may already be recycling it.
+    $manager = [Microsoft.Web.Administration.ServerManager]::new()
+    try {
+        $pool = $manager.ApplicationPools[$PoolName]
+        if ($pool -and $pool.State -eq 'Started') {
+            $workers = @($pool.WorkerProcesses)
+            if ($workers.Count -eq 1 -and $workers[0].State -eq 'Running' -and
+                $workers[0].ProcessId -in $PreviousWorkerIds) {
+                $result = $pool.Recycle()
+                if ($result -ne 'Started') {
+                    throw "Recycle of IIS pool '$PoolName' returned '$result'."
+                }
+                return $true
+            }
+        }
+        return $false
+    }
+    finally {
+        $manager.Dispose()
+    }
+}
+
+function Get-ActivationStatus {
+    param($State, [string]$Path, [int[]]$WorkerIds, [bool]$ReceiverReady, [switch]$NewlyConfigured)
+    $oldWorkers = @(Get-RemainingWorkerIds $State.ActivationWorkers)
+    if ($oldWorkers.Count -eq 0) {
+        if ($State.ActivationWorkers.Count -gt 0) {
+            $State.ActivationWorkers = @()
+            $State.ActivationRecycleRequested = $false
+            Save-PoolState $Path $State
+        }
+        if (-not $ReceiverReady) {
+            return New-PoolResult $State.AppPool $State.SiteName 'ReceiverUnavailable' 'Pool settings match. The local OTLP HTTP receiver did not accept a trace request.' $WorkerIds
+        }
+        if ($NewlyConfigured -or $WorkerIds.Count -eq 0) {
+            return New-PoolResult $State.AppPool $State.SiteName 'Configured' 'The settings take effect when a new worker starts.' $WorkerIds
+        }
+        return New-PoolResult $State.AppPool $State.SiteName 'Managed' 'Pool settings match and the local receiver accepts requests. Verify application trace delivery separately.' $WorkerIds
+    }
+
+    $result = New-PoolResult $State.AppPool $State.SiteName 'RestartPending' 'Waiting for the worker that preceded activation to exit.' $oldWorkers
+    if (-not $ReceiverReady) {
+        $result.Reason = 'Waiting for a fresh worker and for the local OTLP HTTP receiver to accept requests.'
+    }
+    elseif ($Recycle -and -not $State.ActivationRecycleRequested) {
+        try {
+            if (Request-PoolRecycle $State.AppPool $oldWorkers) {
+                $State.ActivationRecycleRequested = $true
+                Save-PoolState $Path $State
+                $result.Recycled = $true
+                $result.Reason = 'Requested a recycle of the newly configured pool.'
+            }
+        }
+        catch {
+            $result.Reason = "Could not recycle the newly configured pool. A later scan can retry. $($_.Exception.Message)"
+        }
+    }
+    $result
+}
+
 function Remove-PoolInstrumentation {
-    param([string]$Path)
+    param([string]$Path, [string]$Reason)
     $state = Read-PoolState $Path
     $manager = [Microsoft.Web.Administration.ServerManager]::new()
     try {
@@ -360,19 +551,7 @@ function Remove-PoolInstrumentation {
             $ownership = Get-Ownership $collection $state
             if ($state.Phase -ne 'Cleanup' -or $ownership.Owned.Count -gt 0) {
                 # Record potential users of the package before removing startup settings.
-                $state.CleanupWorkers = @($state.CleanupWorkers) + @(
-                    foreach ($worker in $pool.WorkerProcesses) {
-                        $process = Get-Process -Id $worker.ProcessId -ErrorAction SilentlyContinue
-                        if ($null -ne $process) {
-                            try {
-                                [pscustomobject]@{ Id = $process.Id; Start = $process.StartTime.ToUniversalTime().Ticks }
-                            }
-                            finally {
-                                $process.Dispose()
-                            }
-                        }
-                    }
-                )
+                $state.CleanupWorkers = @($state.CleanupWorkers) + @(Get-WorkerIdentities $pool.WorkerProcesses)
                 $state.Phase = 'Cleanup'
                 Save-PoolState $Path $state
             }
@@ -380,32 +559,19 @@ function Remove-PoolInstrumentation {
                 $collection.Remove($entry)
             }
             if ($ownership.Owned.Count -gt 0) {
+                Assert-LocalIISConfiguration
                 $manager.CommitChanges()
             }
             if ($ownership.Changed.Count -gt 0) {
                 return New-PoolResult $state.AppPool $state.SiteName 'Drifted' "Preserved changed settings: $($ownership.Changed -join ', ')."
             }
         }
-        $workers = @(
-            foreach ($previous in $state.CleanupWorkers) {
-                $process = Get-Process -Id $previous.Id -ErrorAction SilentlyContinue
-                if ($null -ne $process) {
-                    try {
-                        if ($process.StartTime.ToUniversalTime().Ticks -eq $previous.Start) {
-                            $process.Id
-                        }
-                    }
-                    finally {
-                        $process.Dispose()
-                    }
-                }
-            }
-        )
+        $workers = @(Get-RemainingWorkerIds $state.CleanupWorkers)
         if ($workers.Count -gt 0) {
-            return New-PoolResult $state.AppPool $state.SiteName 'RestartPending' 'Wait for these IIS workers to exit before removing instrumentation files.' $workers
+            return New-PoolResult $state.AppPool $state.SiteName 'RestartPending' "Wait for these IIS workers to exit before removing instrumentation files. $Reason" $workers
         }
         [IO.File]::Delete($Path)
-        New-PoolResult $state.AppPool $state.SiteName 'Removed' 'Removed matching settings from the pool configuration.'
+        New-PoolResult $state.AppPool $state.SiteName 'Removed' "Removed matching settings from the pool configuration. $Reason"
     }
     finally {
         $manager.Dispose()
@@ -413,51 +579,76 @@ function Remove-PoolInstrumentation {
 }
 
 function Invoke-PoolReconciliation {
-    param([string]$PoolName, [string]$HostConflict)
+    param([string]$PoolName, [string]$HostConflict, [bool]$ReceiverReady)
+    $path = Get-StatePath $PoolName
+    $state = if (Test-Path -LiteralPath $path) { Read-PoolState $path }
     $manager = [Microsoft.Web.Administration.ServerManager]::new()
     try {
         $pool = $manager.ApplicationPools[$PoolName]
+        $blocked = ''
+        $siteName = ''
+        $workers = @()
         if ($null -eq $pool) {
-            return New-PoolResult $PoolName '' 'Skipped' 'The pool disappeared during discovery.'
+            $blocked = 'The pool no longer exists.'
         }
-        $targets = @(Get-PoolTargets $manager $pool)
-        $siteName = if ($targets.Count -eq 1) { $targets[0].SiteName } else { '' }
-        $workers = @(foreach ($worker in $pool.WorkerProcesses) { $worker.ProcessId })
-        $collection = $pool.GetCollection('environmentVariables')
-        $path = Get-StatePath $PoolName
-        $state = $null
-        if (Test-Path -LiteralPath $path) {
-            $state = Read-PoolState $path
-            if ($targets.Count -ne 1 -or $state.SiteName -cne $siteName -or $state.SiteId -ne $targets[0].SiteId -or
-                $state.ApplicationPath -cne $targets[0].ApplicationPath -or $state.PhysicalPath -cne $targets[0].PhysicalPath) {
-                return New-PoolResult $PoolName $siteName 'Drifted' 'The pool assignment differs from the ownership manifest.' $workers
+        elseif ($PoolAllowlistPath -and -not $allowedPools.Contains($PoolName)) {
+            $blocked = 'The pool is outside the configured allowlist.'
+        }
+        else {
+            $targets = @(Get-PoolTargets $manager $pool)
+            $siteName = if ($targets.Count -eq 1) { $targets[0].SiteName } else { '' }
+            $workers = @(foreach ($worker in $pool.WorkerProcesses) { $worker.ProcessId })
+            $collection = $pool.GetCollection('environmentVariables')
+            if ($targets.Count -ne 1) {
+                $blocked = 'Requires exactly one IIS application assigned to the pool.'
             }
-            if ($state.Phase -eq 'Cleanup') {
-                return New-PoolResult $PoolName $siteName 'Drifted' 'Uninstall cleanup is pending.' $workers
+            elseif ($state -and ($state.SiteName -cne $siteName -or $state.SiteId -ne $targets[0].SiteId -or
+                $state.ApplicationPath -cne $targets[0].ApplicationPath -or $state.PhysicalPath -cne $targets[0].PhysicalPath)) {
+                $blocked = 'The pool assignment differs from the ownership manifest.'
             }
-            $ownership = Get-Ownership $collection $state
-            if ($ownership.Owned.Count -eq $settings.Count) {
-                if ($state.Phase -eq 'Pending') {
-                    $state.Phase = 'Applied'
-                    Save-PoolState $path $state
+            elseif ($HostConflict) {
+                $blocked = $HostConflict
+            }
+            elseif (-not $state -or $state.Phase -ne 'Cleanup') {
+                $ownedNames = @()
+                if ($state) {
+                    $ownership = Get-Ownership $collection $state
+                    if ($ownership.Changed.Count -gt 0 -or
+                        ($ownership.Owned.Count -ne $settings.Count -and
+                            ($state.Phase -eq 'Applied' -or $ownership.Owned.Count -gt 0))) {
+                        $blocked = 'Owned pool settings are missing or changed.'
+                    }
+                    $ownedNames = @(Get-VariableNames $ownership.Owned)
                 }
-                return New-PoolResult $PoolName $siteName 'Managed' 'The owned settings already match.' $workers
+                if (-not $blocked) {
+                    try {
+                        Assert-CleanApplication $manager $targets[0] $ownedNames
+                    }
+                    catch {
+                        $blocked = $_.Exception.Message
+                    }
+                }
             }
-            if ($state.Phase -eq 'Applied' -or $ownership.Owned.Count -gt 0 -or $ownership.Changed.Count -gt 0) {
-                return New-PoolResult $PoolName $siteName 'Drifted' 'Owned pool settings are missing or changed.' $workers
+        }
+
+        if ($state -and ($blocked -or $state.Phase -eq 'Cleanup')) {
+            # Dispose the read snapshot before removing settings with a new manager.
+            $manager.Dispose()
+            $manager = $null
+            return Remove-PoolInstrumentation $path -Reason $blocked
+        }
+        if ($blocked) {
+            return New-PoolResult $PoolName $siteName 'Skipped' $blocked $workers
+        }
+        if ($state -and $ownership.Owned.Count -eq $settings.Count) {
+            if ($state.Phase -eq 'Pending') {
+                $state.Phase = 'Applied'
+                Save-PoolState $path $state
             }
+            return Get-ActivationStatus $state $path $workers $ReceiverReady
         }
-        if ($targets.Count -ne 1) {
-            return New-PoolResult $PoolName '' 'Skipped' 'Requires exactly one IIS application assigned to the pool.' $workers
-        }
-        if ($HostConflict) {
-            return New-PoolResult $PoolName $siteName 'Skipped' $HostConflict $workers
-        }
-        try {
-            Assert-CleanApplication $manager $targets[0]
-        }
-        catch {
-            return New-PoolResult $PoolName $siteName 'Skipped' $_.Exception.Message $workers
+        if (-not $ReceiverReady) {
+            return New-PoolResult $PoolName $siteName 'ReceiverUnavailable' 'Waiting for the local OTLP HTTP receiver to accept trace requests.' $workers
         }
         if ($workers.Count -gt 0 -and -not $Recycle) {
             return New-PoolResult $PoolName $siteName 'Deferred' 'The pool has an active worker. A later run can configure it while idle.' $workers
@@ -473,11 +664,15 @@ function Invoke-PoolReconciliation {
                 ApplicationPath = $targets[0].ApplicationPath
                 PhysicalPath = $targets[0].PhysicalPath
                 Phase = 'Pending'
+                ActivationWorkers = @()
+                ActivationRecycleRequested = $false
                 CleanupWorkers = @()
                 Variables = [pscustomobject]$settings
             }
-            Save-PoolState $path $state
         }
+        $state.ActivationWorkers = @(Get-WorkerIdentities $pool.WorkerProcesses)
+        $state.ActivationRecycleRequested = $false
+        Save-PoolState $path $state
         if (-not $Recycle -and $pool.WorkerProcesses.Count -gt 0) {
             return New-PoolResult $PoolName $siteName 'Deferred' 'A worker started during inspection.' $workers
         }
@@ -487,34 +682,18 @@ function Invoke-PoolReconciliation {
             $entry.SetAttributeValue('value', $variable.Value)
             [void]$collection.Add($entry)
         }
+        Assert-LocalIISConfiguration
         $manager.CommitChanges()
         $state.Phase = 'Applied'
         Save-PoolState $path $state
     }
     finally {
-        $manager.Dispose()
-    }
-
-    $result = New-PoolResult $PoolName $siteName 'Configured' 'The settings take effect when the next worker starts.' $workers
-    if ($Recycle -and $workers.Count -gt 0) {
-        $manager = [Microsoft.Web.Administration.ServerManager]::new()
-        try {
-            $pool = $manager.ApplicationPools[$PoolName]
-            $currentWorkers = @($pool.WorkerProcesses | Where-Object { $_.State -eq 'Running' })
-            if ($pool.State -eq 'Started' -and $currentWorkers.Count -eq 1 -and $currentWorkers[0].ProcessId -in $workers) {
-                $recycleResult = $pool.Recycle()
-                if ($recycleResult -ne 'Started') {
-                    throw "Recycle of IIS pool '$PoolName' returned '$recycleResult'."
-                }
-                $result.Recycled = $true
-                $result.Reason = 'Requested a recycle of the newly configured pool.'
-            }
-        }
-        finally {
+        if ($null -ne $manager) {
             $manager.Dispose()
         }
     }
-    $result
+
+    Get-ActivationStatus $state $path $workers $ReceiverReady -NewlyConfigured
 }
 
 $mutex = [Threading.Mutex]::new($false, 'Global\Coralogix-IisInstrumentation')
@@ -563,12 +742,29 @@ try {
     finally {
         $manager.Dispose()
     }
-    $results = @(foreach ($poolName in $poolNames) {
-        Invoke-PoolReconciliation $poolName $hostConflict
+    $stateErrors = @()
+    $managedPools = foreach ($manifest in Get-ChildItem -LiteralPath $StateDirectory -Filter 'pool-*.json' -File) {
+        try {
+            (Read-PoolState $manifest.FullName).AppPool
+        }
+        catch {
+            $stateErrors += [pscustomobject]@{ File = $manifest.Name; Reason = $_.Exception.Message }
+        }
+    }
+    $receiverReady = Test-TraceReceiver
+    $results = @(foreach ($poolName in (@($poolNames) + @($managedPools) | Where-Object { $_ } | Sort-Object -Unique)) {
+        try {
+            Invoke-PoolReconciliation $poolName $hostConflict $receiverReady
+        }
+        catch {
+            New-PoolResult $poolName '' 'Error' $_.Exception.Message
+        }
     })
     Save-PoolState (Join-Path $StateDirectory 'latest-run.json') ([pscustomobject]@{
         TimeUtc = [DateTime]::UtcNow.ToString('o')
         Action = 'Reconcile'
+        TraceReceiverReady = $receiverReady
+        StateErrors = $stateErrors
         Pools = $results
     })
     $results
