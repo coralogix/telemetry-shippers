@@ -2,6 +2,13 @@
 
 ## otel-macos-standalone
 
+### v0.0.92 / 2026-12-21
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.6
+
+#### Changes from opentelemetry-collector 0.145.6:
+- [Fix] `config/db-monitoring/postgresql-explain.sql`: the plan functions read `pg_stat_statements` from the schema its extension is installed in, so they work when `schemas` leaves out that schema or the extension has its own schema. Before, they failed on every call with `relation "pg_stat_statements" does not exist`. The script grants `owner` `USAGE` on that schema when `owner` lacks it. If the extension is missing, the script stops with an error before it creates anything. Run the script again to update installed functions.
+
 ### v0.0.91 / 2026-12-18
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.5
