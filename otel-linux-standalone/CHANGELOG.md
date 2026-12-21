@@ -2,6 +2,10 @@
 
 ## otel-linux-standalone
 
+### v0.0.93 / 2026-12-21
+
+- [Fix] Install OpenTelemetry Collector Contrib v0.167.0 by default in the standalone Terraform deployment.
+
 ### v0.0.92 / 2026-12-21
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.6

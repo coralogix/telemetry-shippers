@@ -32,4 +32,4 @@ sudo launchctl print system/com.coralogix.otelcol
 tail -n 50 /var/log/otelcol.log /var/log/otelcol.err
 ```
 
-Options (env): `OTELCOL_VERSION` (default 0.165.0), `INSTALL_PREFIX` (default /opt/otelcol), `PLIST_LABEL` (default com.coralogix.otelcol).
+Options (env): `OTELCOL_VERSION` (default 0.167.0), `INSTALL_PREFIX` (default /opt/otelcol), `PLIST_LABEL` (default com.coralogix.otelcol).
