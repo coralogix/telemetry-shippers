@@ -2,6 +2,16 @@
 
 ## otel-linux-standalone
 
+### v0.0.94 / 2026-12-21
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.8
+
+#### Changes from opentelemetry-collector 0.145.8:
+- [Fix] Preserve custom health check endpoint ports when selecting the distribution-specific listen address. Configure probe ports to match custom health check ports.
+
+#### Changes from opentelemetry-collector 0.145.7:
+- [Fix] `presets.spanMetrics` and `presets.spanMetricsMulti`: copy `db.system.name` into `db.system` before the span metrics connectors, so spans that follow the current database semantic conventions get `db_system` on `calls_total` and `duration_ms_*`, as they already do on the `db_*` span metrics.
+
 ### v0.0.93 / 2026-12-21
 
 - [Fix] Install OpenTelemetry Collector Contrib v0.167.0 by default in the standalone Terraform deployment.
