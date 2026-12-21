@@ -1,5 +1,12 @@
 # Changelog
 
+### v0.0.89 / 2026-12-21
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.7`.
+
+#### Changes from opentelemetry-collector 0.145.7:
+- [Fix] `presets.spanMetrics` and `presets.spanMetricsMulti`: copy `db.system.name` into `db.system` before the span metrics connectors, so spans that follow the current database semantic conventions get `db_system` on `calls_total` and `duration_ms_*`, as they already do on the `db_*` span metrics.
+
 ### v0.0.88 / 2026-12-21
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.6`.

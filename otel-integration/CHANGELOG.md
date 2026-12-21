@@ -2,6 +2,13 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.413 / 2026-12-21
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.7
+
+#### Changes from opentelemetry-collector 0.145.7:
+- [Fix] `presets.spanMetrics` and `presets.spanMetricsMulti`: copy `db.system.name` into `db.system` before the span metrics connectors, so spans that follow the current database semantic conventions get `db_system` on `calls_total` and `duration_ms_*`, as they already do on the `db_*` span metrics.
+
 ### v0.0.412 / 2026-12-21
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.6
