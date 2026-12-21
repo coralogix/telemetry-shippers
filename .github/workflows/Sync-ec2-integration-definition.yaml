@@ -252,6 +252,11 @@ jobs:
       - name: Merge PR
         if: env.exists == 'false'
         run: |
-          gh pr merge "$branch" --squash --admin --delete-branch
+          # The k8s, host and ECS-EC2 syncs merge at once, so a merge can hit "Base branch was modified".
+          for attempt in 1 2 3; do
+            gh pr merge "$branch" --squash --admin --delete-branch && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 15
+          done
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
