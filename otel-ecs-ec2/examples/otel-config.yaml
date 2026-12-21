@@ -138,14 +138,14 @@ exporters:
         timeout: 10s
     logs:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
     metrics:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
     private_key: ${env:CORALOGIX_PRIVATE_KEY}
     profiles:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
         x-coralogix-ingress: otlp/v1.10.0
     sending_queue:
       batch:
@@ -165,13 +165,13 @@ exporters:
     timeout: 30s
     traces:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
   coralogix/resource_catalog:
     application_name: resource
     domain: eu1.coralogix.com
     logs:
       headers:
-        X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+        X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
         x-coralogix-ingress: metadata-as-otlp-logs/v1
     private_key: ${CORALOGIX_PRIVATE_KEY}
     sending_queue:
@@ -197,7 +197,7 @@ extensions:
         cx.agent.type: agent
         cx.cluster.name: ''
         cx.provider.name: aws
-        helm.chart.opentelemetry-agent.version: 0.145.6
+        helm.chart.opentelemetry-agent.version: 0.145.8
     capabilities:
       accepts_restart_command: false
     reports_raw_config: true
@@ -556,6 +556,11 @@ processors:
       - set(resource.attributes["cx.cluster.name"], resource.attributes["aws.ecs.cluster.arn"])
         where resource.attributes["cx.cluster.name"] == nil and resource.attributes["aws.ecs.cluster.arn"]
         != nil
+    - context: span
+      statements:
+      - set(span.attributes["db.system"], span.attributes["db.system.name"]) where
+        span.attributes["db.system.name"] != nil and span.attributes["db.system"]
+        == nil
 receivers:
   awsecscontainermetricsd: {}
   file_log:

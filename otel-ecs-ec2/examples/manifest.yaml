@@ -6,7 +6,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.145.6
+    helm.sh/chart: opentelemetry-agent-0.145.8
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.167.0"
@@ -19,7 +19,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.145.6
+    helm.sh/chart: opentelemetry-agent-0.145.8
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.167.0"
@@ -166,14 +166,14 @@ data:
             timeout: 10s
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
         metrics:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
         private_key: ${env:CORALOGIX_PRIVATE_KEY}
         profiles:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
             x-coralogix-ingress: otlp/v1.10.0
         sending_queue:
           batch:
@@ -193,13 +193,13 @@ data:
         timeout: 30s
         traces:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
       coralogix/resource_catalog:
         application_name: resource
         domain: eu1.coralogix.com
         logs:
           headers:
-            X-Coralogix-Distribution: ecs-ec2-integration/0.0.88
+            X-Coralogix-Distribution: ecs-ec2-integration/0.0.89
             x-coralogix-ingress: metadata-as-otlp-logs/v1
         private_key: ${CORALOGIX_PRIVATE_KEY}
         sending_queue:
@@ -225,7 +225,7 @@ data:
             cx.agent.type: agent
             cx.cluster.name: ''
             cx.provider.name: aws
-            helm.chart.opentelemetry-agent.version: 0.145.6
+            helm.chart.opentelemetry-agent.version: 0.145.8
         capabilities:
           accepts_restart_command: false
         reports_raw_config: true
@@ -584,6 +584,11 @@ data:
           - set(resource.attributes["cx.cluster.name"], resource.attributes["aws.ecs.cluster.arn"])
             where resource.attributes["cx.cluster.name"] == nil and resource.attributes["aws.ecs.cluster.arn"]
             != nil
+        - context: span
+          statements:
+          - set(span.attributes["db.system"], span.attributes["db.system.name"]) where
+            span.attributes["db.system.name"] != nil and span.attributes["db.system"]
+            == nil
     receivers:
       awsecscontainermetricsd: {}
       file_log:
@@ -855,7 +860,7 @@ metadata:
   name: ecs-ec2-example-opentelemetry-agent-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-agent-0.145.6
+    helm.sh/chart: opentelemetry-agent-0.145.8
     app.kubernetes.io/name: opentelemetry-agent
     app.kubernetes.io/instance: ecs-ec2-example
     app.kubernetes.io/version: "0.167.0"
@@ -871,7 +876,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: b43666cb7a2ff7728cfb09f37790a39d1420ad834f559f711b59b4b0511a6aca
+        checksum/config: 342edca966452d11fe68ad99a5bd6bc07368ecee4d5232d90152ee67967592cf
       labels:
         app.kubernetes.io/name: opentelemetry-agent
         app.kubernetes.io/instance: ecs-ec2-example

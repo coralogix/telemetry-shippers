@@ -2,9 +2,23 @@
 
 ## OpenTelemetry-Integration
 
-### v0.0.413 / 2026-12-21
+### v0.0.415 / 2026-12-21
 
 - [Feature] Support Node.js auto-instrumentation with the CRD-free webhook and the `instrumentation.opentelemetry.io/inject-nodejs` pod annotation.
+
+### v0.0.414 / 2026-12-21
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.8
+
+#### Changes from opentelemetry-collector 0.145.8:
+- [Fix] Preserve custom health check endpoint ports when selecting the distribution-specific listen address. Configure probe ports to match custom health check ports.
+
+#### Changes from opentelemetry-collector 0.145.7:
+- [Fix] `presets.spanMetrics` and `presets.spanMetricsMulti`: copy `db.system.name` into `db.system` before the span metrics connectors, so spans that follow the current database semantic conventions get `db_system` on `calls_total` and `duration_ms_*`, as they already do on the `db_*` span metrics.
+
+### v0.0.413 / 2026-12-21
+
+- [Chore] Bump the coralogix-operator subchart from 2.27.0 to 2.28.0 ([release notes](https://github.com/coralogix/coralogix-operator/releases/tag/v2.28.0)).
 
 ### v0.0.412 / 2026-12-21
 
