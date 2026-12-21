@@ -196,9 +196,9 @@ Get-Content "$env:ProgramFiles\Coralogix IIS Instrumentation\state\latest-run.js
 | `-ListenInterface <ip>`                 | Network interface for receivers (default: 127.0.0.1)             |
 | `-Supervisor`                           | Install with OpAMP Supervisor mode                               |
 | `-InstrumentIIS`                        | Enable recurring IIS instrumentation in Supervisor mode          |
-| `-IISAppPools <names>`                   | Restrict activation to exact pool names                          |
+| `-IISAppPools <names>`                  | Restrict activation to exact pool names                          |
 | `-RecycleNewIISPools`                   | Allow recycling newly configured running pools                   |
-| `-IISScanIntervalMinutes <minutes>`      | IIS scan interval from 1 to 1440 minutes (default 5)              |
+| `-IISScanIntervalMinutes <minutes>`     | IIS scan interval from 1 to 1440 minutes (default 5)              |
 | `-DisablePackageUpgrades`               | Disable Collector package upgrades in Supervisor mode            |
 | `-SupervisorVersion <version>`          | Supervisor version (supervisor mode only)                        |
 | `-CollectorVersion <version>`           | Collector version (supervisor mode only)                         |
