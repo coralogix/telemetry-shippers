@@ -7,7 +7,7 @@ All notable changes to the OTel Installer scripts will be documented in this fil
 ## [0.2.10] - 2026-12-18
 
 ### Added
-- Windows Supervisor installer accepts `-InstrumentIIS` to automatically onboard supported IIS .NET 10 application pools for tracing and APM span metrics. Use `-IISAppPools` to restrict recurring onboarding to named pools.
+- Windows Supervisor installer accepts `-InstrumentIIS` to automatically onboard supported IIS .NET 10 application pools for tracing. Use `-IISAppPools` to restrict recurring onboarding to named pools.
 
 ## [0.2.9] - 2026-12-17
 

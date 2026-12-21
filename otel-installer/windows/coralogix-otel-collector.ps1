@@ -701,53 +701,11 @@ function Get-EmptyCollectorConfig {
 
     $traceReceiver = "nop"
     $traceExporter = "nop"
-    $metricReceiver = "nop"
-    $metricExporter = "nop"
-    $traceProcessors = ""
-    $metricProcessors = ""
-    $iisSpanMetrics = ""
     $iisReceiver = ""
     $iisExporter = ""
     if ($IISInstrumentation) {
         $traceReceiver = "otlp/iis"
-        $traceExporter = "coralogix/iis, spanmetrics/iis"
-        $metricReceiver = "spanmetrics/iis"
-        $metricExporter = "coralogix/iis"
-        $traceProcessors = "`n      processors: [transform/iis_http_method]"
-        $metricProcessors = "`n      processors: [transform/iis_spanmetrics_status]"
-        $iisSpanMetrics = @'
-
-connectors:
-  spanmetrics/iis:
-    namespace: ""
-    add_resource_attributes: true
-    aggregation_cardinality_limit: 50000
-    dimensions:
-      - name: http.method
-      - name: http.response.status_code
-    histogram:
-      unit: ms
-      explicit:
-        buckets: [1ms, 4ms, 10ms, 20ms, 50ms, 100ms, 200ms, 500ms, 1s, 2s, 5s]
-    metrics_flush_interval: 30s
-    metrics_expiration: 5m
-
-processors:
-  transform/iis_http_method:
-    error_mode: ignore
-    trace_statements:
-      - context: span
-        statements:
-          - set(attributes["http.method"], attributes["http.request.method"]) where attributes["http.method"] == nil and attributes["http.request.method"] != nil
-  transform/iis_spanmetrics_status:
-    error_mode: ignore
-    metric_statements:
-      - context: datapoint
-        statements:
-          - set(attributes["status.code"], "STATUS_CODE_ERROR") where attributes["status.code"] == nil and attributes["otel.status_code"] == "ERROR"
-          - set(attributes["status.code"], "STATUS_CODE_OK") where attributes["status.code"] == nil and attributes["otel.status_code"] == "OK"
-          - set(attributes["status.code"], "STATUS_CODE_UNSET") where attributes["status.code"] == nil and (attributes["otel.status_code"] == "UNSET" or attributes["otel.status_code"] == nil)
-'@
+        $traceExporter = "coralogix/iis"
         $iisReceiver = @'
 
   otlp/iis:
@@ -772,7 +730,6 @@ receivers:
 
 exporters:
   nop:$iisExporter
-$iisSpanMetrics
 
 extensions:
   health_check:
@@ -787,11 +744,11 @@ service:
       encoding: json
   pipelines:
     traces:
-      receivers: [$traceReceiver]$traceProcessors
+      receivers: [$traceReceiver]
       exporters: [$traceExporter]
     metrics:
-      receivers: [$metricReceiver]$metricProcessors
-      exporters: [$metricExporter]
+      receivers: [nop]
+      exporters: [nop]
     logs:
       receivers: [nop]
       exporters: [nop]
