@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.413 / 2026-12-21
+
+- [Feature] Support Node.js auto-instrumentation with the CRD-free webhook and the `instrumentation.opentelemetry.io/inject-nodejs` pod annotation.
+
 ### v0.0.412 / 2026-12-21
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.6

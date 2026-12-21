@@ -5,7 +5,7 @@ global:
   defaultSubsystemName: "integration"
   logLevel: "info"
   collectionInterval: "30s"
-  version: "0.0.412"
+  version: "0.0.413"
   deploymentEnvironmentName: ""
 
   extensions:
@@ -20,8 +20,8 @@ distribution: ""
 
 # Deploy the OpenTelemetry instrumentation webhook without requiring Instrumentation CRDs.
 # When enabled, supported application pods can be auto-instrumented by adding
-# instrumentation.opentelemetry.io/inject-java, inject-python, inject-dotnet,
-# inject-apache-httpd, or inject-nginx annotations.
+# instrumentation.opentelemetry.io/inject-java, inject-python, inject-nodejs,
+# inject-dotnet, inject-apache-httpd, or inject-nginx annotations.
 opentelemetry-autoinstrumentation:
   enabled: false
   # Use a stable name so webhook resources do not collide with a full operator installation.
@@ -77,6 +77,13 @@ opentelemetry-autoinstrumentation:
           python:
             # Python uses HTTP/protobuf on 4318; Java and .NET use gRPC on 4317.
             image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.66b3
+            env:
+              - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                value: http://$(OTEL_NODE_IP):4318
+              - name: OTEL_EXPORTER_OTLP_PROTOCOL
+                value: http/protobuf
+          nodejs:
+            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.83.1-2
             env:
               - name: OTEL_EXPORTER_OTLP_ENDPOINT
                 value: http://$(OTEL_NODE_IP):4318

@@ -41,6 +41,8 @@ opentelemetry-autoinstrumentation:
             image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.28.1
           python:
             image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.63b1
+          nodejs:
+            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.82.0-1
           dotnet:
             image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-dotnet:1.15.0
           apacheHttpd:
@@ -67,6 +69,7 @@ EOF
   cat >"$dir/versions-newer.txt" <<'EOF'
 autoinstrumentation-java=2.30.0
 autoinstrumentation-python=0.64b0
+autoinstrumentation-nodejs=0.83.1-2
 autoinstrumentation-dotnet=1.16.0
 autoinstrumentation-apache-httpd=1.0.4
 autoinstrumentation-nginx=1.0.4
@@ -75,6 +78,7 @@ EOF
   cat >"$dir/versions-same.txt" <<'EOF'
 autoinstrumentation-java=2.28.1
 autoinstrumentation-python=0.63b1
+autoinstrumentation-nodejs=0.82.0-1
 autoinstrumentation-dotnet=1.15.0
 autoinstrumentation-apache-httpd=1.0.4
 autoinstrumentation-nginx=1.0.4
@@ -107,6 +111,7 @@ assert_eq "lag.changed" "$(grep '^changed=' "$out" | cut -d= -f2)" "true"
 assert_eq "lag.chart" "$(grep '^version:' "$workdir/lag/Chart.yaml" | awk '{print $2}')" "0.0.11"
 assert_file_contains "lag.java" "$workdir/lag/values.yaml" "autoinstrumentation-java:2.30.0"
 assert_file_contains "lag.python" "$workdir/lag/values.yaml" "autoinstrumentation-python:0.64b0"
+assert_file_contains "lag.nodejs" "$workdir/lag/values.yaml" "autoinstrumentation-nodejs:0.83.1-2"
 assert_file_contains "lag.dotnet" "$workdir/lag/values.yaml" "autoinstrumentation-dotnet:1.16.0"
 assert_file_contains "lag.apache" "$workdir/lag/values.yaml" "autoinstrumentation-apache-httpd:1.0.4"
 apache_count=$(grep -c "autoinstrumentation-apache-httpd:1.0.4" "$workdir/lag/values.yaml")

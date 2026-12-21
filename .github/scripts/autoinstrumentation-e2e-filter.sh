@@ -11,7 +11,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VALUES_FILE="otel-integration/k8s-helm/values.yaml"
-ALL_LANGS=(java python dotnet apache nginx)
+ALL_LANGS=(java python nodejs dotnet apache nginx)
 
 BASE_SHA=""
 HEAD_SHA=""
@@ -138,7 +138,7 @@ autoinstr_config_without_images() {
   git show "${sha}:${VALUES_FILE}" 2>/dev/null | awk '
     /^opentelemetry-autoinstrumentation:/ {p=1}
     p && /^[^[:space:]#]/ && !/^opentelemetry-autoinstrumentation:/ {exit}
-    p && /autoinstrumentation-(java|python|dotnet|apache-httpd):/ {next}
+    p && /autoinstrumentation-(java|python|nodejs|dotnet|apache-httpd):/ {next}
     p {print}
   '
 }
@@ -167,6 +167,8 @@ while IFS= read -r line; do
     add_lang java
   elif [[ "$line" == *autoinstrumentation-python:* ]]; then
     add_lang python
+  elif [[ "$line" == *autoinstrumentation-nodejs:* ]]; then
+    add_lang nodejs
   elif [[ "$line" == *autoinstrumentation-dotnet:* ]]; then
     add_lang dotnet
   elif [[ "$line" == *autoinstrumentation-apache-httpd:* ]]; then
