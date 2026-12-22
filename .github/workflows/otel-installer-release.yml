@@ -64,7 +64,20 @@ jobs:
           mkdir -p dist
           cp otel-installer/standalone/coralogix-otel-collector.sh dist/
           cp otel-installer/docker/docker-install.sh dist/
-          cp otel-installer/windows/coralogix-otel-collector.ps1 dist/
+          python3 - <<'PYTHON'
+          from base64 import b64encode
+          from pathlib import Path
+
+          source = Path("otel-installer/windows")
+          installer = source / "coralogix-otel-collector.ps1"
+          helper = source / "coralogix-iis-instrumentation.ps1"
+          marker = "'__CORALOGIX_IIS_SCRIPT_BASE64__'"
+          text = installer.read_text(encoding="utf-8")
+          if text.count(marker) != 1:
+              raise SystemExit("Expected exactly one IIS helper marker in the Windows installer")
+          payload = b64encode(helper.read_bytes()).decode("ascii")
+          Path("dist", installer.name).write_text(text.replace(marker, f"'{payload}'"), encoding="utf-8")
+          PYTHON
           chmod +x dist/*.sh
           cd dist
           sha256sum coralogix-otel-collector.sh > coralogix-otel-collector.sh.sha256
