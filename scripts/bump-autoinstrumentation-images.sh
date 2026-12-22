@@ -43,6 +43,7 @@ OPERATOR_REPO="open-telemetry/opentelemetry-operator"
 PACKAGES=(
   "java:autoinstrumentation-java"
   "python:autoinstrumentation-python"
+  "nodejs:autoinstrumentation-nodejs"
   "dotnet:autoinstrumentation-dotnet"
   "apacheHttpd:autoinstrumentation-apache-httpd"
 )

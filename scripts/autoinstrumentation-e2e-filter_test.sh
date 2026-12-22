@@ -34,6 +34,8 @@ opentelemetry-autoinstrumentation:
             image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.30.0
           python:
             image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.64b0
+          nodejs:
+            image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.83.1-2
           dotnet:
             image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-dotnet:1.16.0
           apacheHttpd:
@@ -108,6 +110,22 @@ out=$(run_filter "$workdir/java" "$base" "$head")
 assert_eq "java.run" "$(echo "$out" | awk -F= '/^run=/{print $2}')" "true"
 assert_eq "java.go_run" "$(echo "$out" | awk -F= '/^go_run=/{print $2}')" \
   "^TestE2E_InstrumentationWebhookNoCRDs$/(java)$"
+
+# Node.js pin only.
+init_repo "$workdir/nodejs"
+base=$(git -C "$workdir/nodejs" rev-parse HEAD)
+sed -i.bak 's/autoinstrumentation-nodejs:0.83.1-2/autoinstrumentation-nodejs:0.84.0-1/' \
+  "$workdir/nodejs/otel-integration/k8s-helm/values.yaml"
+rm -f "$workdir/nodejs/otel-integration/k8s-helm/values.yaml.bak"
+(
+  cd "$workdir/nodejs"
+  git_commit "nodejs bump"
+)
+head=$(git -C "$workdir/nodejs" rev-parse HEAD)
+out=$(run_filter "$workdir/nodejs" "$base" "$head")
+assert_eq "nodejs.run" "$(echo "$out" | awk -F= '/^run=/{print $2}')" "true"
+assert_eq "nodejs.go_run" "$(echo "$out" | awk -F= '/^go_run=/{print $2}')" \
+  "^TestE2E_InstrumentationWebhookNoCRDs$/(nodejs)$"
 
 # Apache pin runs apache and nginx.
 init_repo "$workdir/apache"

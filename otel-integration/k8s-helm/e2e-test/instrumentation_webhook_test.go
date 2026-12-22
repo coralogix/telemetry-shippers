@@ -110,6 +110,17 @@ func TestE2E_InstrumentationWebhookNoCRDs(t *testing.T) {
 			assertProtocolEnv: true,
 		},
 		{
+			name:              "nodejs",
+			annotation:        "instrumentation.opentelemetry.io/inject-nodejs",
+			image:             "ghcr.io/open-telemetry/opentelemetry-operator/e2e-test-app-nodejs:main",
+			port:              3000,
+			path:              "/rolldice",
+			expectedInit:      []string{"opentelemetry-auto-instrumentation-nodejs"},
+			expectedContainer: "app",
+			expectedEnv:       "NODE_OPTIONS",
+			assertProtocolEnv: true,
+		},
+		{
 			name:              "dotnet",
 			annotation:        "instrumentation.opentelemetry.io/inject-dotnet",
 			image:             "ghcr.io/open-telemetry/opentelemetry-operator/e2e-test-app-dotnet:main",
