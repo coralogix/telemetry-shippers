@@ -2,6 +2,13 @@
 
 ## otel-linux-standalone
 
+### v0.0.95 / 2026-12-22
+
+- [Chore] Bump chart dependency to opentelemetry-collector 0.145.9
+
+#### Changes from opentelemetry-collector 0.145.9:
+- [Feat] Add `presets.otlpReceiver.invalidUTF8` with policies `none` (default), `sanitize` and `reject`. Collector 0.166.0 or later can replace malformed UTF-8 with U+FFFD and forward the full request or reject affected items and report partial success.
+
 ### v0.0.94 / 2026-12-21
 
 - [Chore] Bump chart dependency to opentelemetry-collector 0.145.8
