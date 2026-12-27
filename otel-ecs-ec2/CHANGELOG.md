@@ -1,5 +1,9 @@
 # Changelog
 
+### v0.0.90 / 2026-12-27
+
+- [Change] Bump Coralogix OTEL collector image to `coralogixrepo/coralogix-otel-collector:v0.5.21` (aligned in Helm values, example manifests, Terraform `image_version` default, and Makefile `CDOT_IMAGE` default).
+
 ### v0.0.89 / 2026-12-21
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.8`.

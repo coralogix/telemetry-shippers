@@ -2,6 +2,10 @@
 
 ## ecs-ec2-integration
 
+### 0.0.24 / 2026-12-27
+
+* [IMPROVEMENT] Updated the default supervised CDOT image to `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-cdot:v0.22.1`, which bundles CDOT v0.5.21. (PR pending)
+
 ### 0.0.23 / 2026-12-14
 
 * [IMPROVEMENT] Updated the default supervised CDOT image to `cgx.jfrog.io/coralogix-docker-images/coralogix-otel-supervised-cdot:v0.22.0`, which bundles Supervisor 0.167.0. ([#1179](https://github.com/coralogix/telemetry-shippers/pull/1179))
