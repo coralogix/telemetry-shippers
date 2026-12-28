@@ -1,5 +1,12 @@
 # Changelog
 
+### v0.0.91 / 2026-12-28
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.11`.
+
+#### Changes from opentelemetry-collector 0.145.11:
+- [Feat] `presets.kubernetesResources`: collect Karpenter NodePools (`nodepools`, group `karpenter.sh`) and EC2NodeClasses (`ec2nodeclasses`, group `karpenter.k8s.aws`) by default, and add the matching ClusterRole rules. Set `presets.kubernetesResources.karpenter.enabled` to `false` to opt out. `spec.userData` and all annotations are removed from EC2NodeClasses, since user data can hold secrets and tools such as `kubectl apply` copy it into annotations. Clusters without Karpenter skip both kinds. Restart the collector if Karpenter is installed later.
+
 ### v0.0.90 / 2026-12-28
 
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.10`.
