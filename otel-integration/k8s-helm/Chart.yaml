@@ -1,7 +1,7 @@
 apiVersion: v2
 name: otel-integration
 description: OpenTelemetry Integration
-version: 0.0.415
+version: 0.0.416
 keywords:
   - OpenTelemetry Collector
   - OpenTelemetry Agent
@@ -54,11 +54,6 @@ dependencies:
     version: "0.145.8"
     repository: https://cgx.jfrog.io/artifactory/coralogix-charts-virtual
     condition: opentelemetry-agent-eks-fargate-monitoring.enabled
-  - name: coralogix-ebpf-profiler
-    alias: coralogix-ebpf-profiler
-    version: "0.0.16"
-    repository: https://cgx.jfrog.io/artifactory/coralogix-charts
-    condition: coralogix-ebpf-profiler.enabled
   - name: opentelemetry-collector
     alias: opentelemetry-ebpf-profiler
     version: "0.145.8"

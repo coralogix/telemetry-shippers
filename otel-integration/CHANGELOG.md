@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.416 / 2026-12-28
+
+- [Breaking] Remove the deprecated `coralogix-ebpf-profiler` subchart. Setting `coralogix-ebpf-profiler.enabled: true` fails the install; use `opentelemetry-ebpf-profiler` instead. See UPGRADING.md.
+
 ### v0.0.415 / 2026-12-21
 
 - [Feature] Support Node.js auto-instrumentation with the CRD-free webhook and the `instrumentation.opentelemetry.io/inject-nodejs` pod annotation.

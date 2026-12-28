@@ -8,6 +8,10 @@ When upgrading to new collector version please check OpenTelemetry collector rel
 - https://github.com/open-telemetry/opentelemetry-collector/releases
 - https://github.com/open-telemetry/opentelemetry-collector-contrib/releases
 
+## v0.0.415 to v0.0.416
+
+The legacy `coralogix-ebpf-profiler` subchart has been removed. If your values still set `coralogix-ebpf-profiler.enabled: true`, the install fails; follow the v0.0.396 to v0.0.397 steps below to switch to `opentelemetry-ebpf-profiler`. Any other values under `coralogix-ebpf-profiler` are ignored and can be removed.
+
 ## v0.0.396 to v0.0.397
 
 The legacy `coralogix-ebpf-profiler` subchart is deprecated and will be removed in a future release. Profiler 0.0.16 could not deliver profiles to the bundled collector anyway (`proto: wrong wireType = 2 for field LinkIndex`). If it is enabled in your release, `helm upgrade` now fails until you switch to `opentelemetry-ebpf-profiler`:
