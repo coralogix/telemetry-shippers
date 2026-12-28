@@ -1,0 +1,17 @@
+name: TW doc review
+
+on:
+  pull_request:
+    paths:
+      - 'otel-integration/k8s-helm/README.md'
+      - 'otel-installer/standalone/README.md'
+      - 'otel-installer/docker/README.md'
+      - 'otel-installer/windows/README.md'
+
+jobs:
+  tw-review:
+    uses: coralogix/documentation/.github/workflows/tw-doc-review.yml@master
+    with:
+      doc_paths: 'otel-integration/k8s-helm/README.md otel-installer/standalone/README.md otel-installer/docker/README.md otel-installer/windows/README.md'
+      shadow: true
+    secrets: inherit
