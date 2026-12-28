@@ -5,7 +5,7 @@ global:
   defaultSubsystemName: "integration"
   logLevel: "info"
   collectionInterval: "30s"
-  version: "0.0.416"
+  version: "0.0.417"
   deploymentEnvironmentName: ""
 
   extensions:
@@ -999,33 +999,6 @@ opentelemetry-receiver:
   ports:
     otlp-http:
       enabled: false
-
-# Deprecated, will be removed in a future release: the bundled collector rejects its profile exports,
-# and enabling it fails the install. Use `opentelemetry-ebpf-profiler` below. See UPGRADING.md (v0.0.396 to v0.0.397).
-coralogix-ebpf-profiler:
-  enabled: false
-  profiling:
-    profiling_otel_agent:
-      samples_per_second: 20
-      reporter_interval: 5s
-      debug: false
-    resources:
-      limits:
-        cpu: "1"
-        memory: 2Gi
-      requests:
-        cpu: 100m
-        memory: 128Mi
-  k8s_watcher:
-    replicaCount: 1
-    debug: false
-    resources:
-      limits:
-        cpu: "1"
-        memory: 2Gi
-      requests:
-        cpu: 100m
-        memory: 128Mi
 
 opentelemetry-ebpf-profiler:
   enabled: false
