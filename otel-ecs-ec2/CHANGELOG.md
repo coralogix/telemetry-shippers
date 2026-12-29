@@ -2,6 +2,8 @@
 
 ### v0.0.90 / 2026-12-28
 
+- [Change] Bump Coralogix OTEL collector image to `coralogixrepo/coralogix-otel-collector:v0.5.21`
+
 - [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.10`.
 
 #### Changes from opentelemetry-collector 0.145.10:
