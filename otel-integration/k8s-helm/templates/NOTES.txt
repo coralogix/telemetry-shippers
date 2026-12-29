@@ -13,5 +13,5 @@
 
 {{- $legacyProfiler := index .Values "coralogix-ebpf-profiler" }}
 {{- if and $legacyProfiler (eq (toString (index $legacyProfiler "enabled")) "true") }}
-{{ fail "[ERROR] 'coralogix-ebpf-profiler' is deprecated: its profile exports are rejected by the bundled collector. Set 'coralogix-ebpf-profiler.enabled=false' and 'opentelemetry-ebpf-profiler.enabled=true' instead. See UPGRADING.md." }}
+{{ fail "[ERROR] 'coralogix-ebpf-profiler' has been removed. Remove the 'coralogix-ebpf-profiler' values and set 'opentelemetry-ebpf-profiler.enabled=true' instead. See UPGRADING.md." }}
 {{ end }}

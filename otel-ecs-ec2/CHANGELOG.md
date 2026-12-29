@@ -1,8 +1,16 @@
 # Changelog
 
-### v0.0.90 / 2026-12-27
+### v0.0.90 / 2026-12-28
 
-- [Change] Bump Coralogix OTEL collector image to `coralogixrepo/coralogix-otel-collector:v0.5.21` (aligned in Helm values, example manifests, Terraform `image_version` default, and Makefile `CDOT_IMAGE` default).
+- [Change] Bump Coralogix OTEL collector image to `coralogixrepo/coralogix-otel-collector:v0.5.21`
+
+- [Change] Update Helm dependency `opentelemetry-agent` to chart version `0.145.10`.
+
+#### Changes from opentelemetry-collector 0.145.10:
+- [Feat] Add `queryPlans.runningLimit` to `presets.dbMonitoring.postgresql[]`: the maximum number of running statements to plan on each collection, in each selected database. The default stays 10.
+
+#### Changes from opentelemetry-collector 0.145.9:
+- [Feat] Add `presets.otlpReceiver.invalidUTF8` with policies `none` (default), `sanitize` and `reject`. Collector 0.166.0 or later can replace malformed UTF-8 with U+FFFD and forward the full request or reject affected items and report partial success.
 
 ### v0.0.89 / 2026-12-21
 
