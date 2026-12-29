@@ -18,6 +18,19 @@
 .PARAMETER Supervisor
     Install with OpAMP Supervisor mode (config is managed by the OpAMP server)
 
+.PARAMETER InstrumentIIS
+    Automatically configure supported IIS application pools and rescan periodically. Requires -Supervisor.
+
+.PARAMETER IISAppPools
+    Exact IIS application pool names to instrument. Requires -InstrumentIIS.
+    An existing list remains in effect if the option is omitted on reinstall.
+
+.PARAMETER RecycleNewIISPools
+    Allow newly configured running IIS pools to recycle for immediate instrumentation.
+
+.PARAMETER IISScanIntervalMinutes
+    Minutes between IIS discovery runs (default: 5).
+
 .PARAMETER DisablePackageUpgrades
     Disable Collector package upgrades in the generated Supervisor config.
     
@@ -147,6 +160,15 @@ param(
 
     [Parameter(ValueFromPipelineByPropertyName)]
     [switch]$DisablePackageUpgrades,
+
+    [switch]$InstrumentIIS,
+
+    [string[]]$IISAppPools,
+
+    [switch]$RecycleNewIISPools,
+
+    [ValidateRange(1, 1440)]
+    [int]$IISScanIntervalMinutes = 5,
     
     [Parameter(ValueFromPipelineByPropertyName)]
     [string]$SupervisorVersion = "",
@@ -224,6 +246,18 @@ $OTEL_SUPERVISOR_MSI_CHECKSUMS_FILE = "checksums.txt"
 $OTEL_SUPERVISOR_CORALOGIX_MIN_VERSION = "0.146.0"
 $OTEL_SUPERVISOR_PACKAGE_UPGRADES_MIN_VERSION = "0.162.0"
 
+$IIS_TASK_NAME = "Coralogix IIS Instrumentation"
+$IIS_INSTALL_DIR = "${env:ProgramFiles}\Coralogix IIS Instrumentation"
+$IIS_INSTRUMENTATION_HOME = Join-Path $IIS_INSTALL_DIR "dotnet-v1.20.0"
+$IIS_STATE_DIR = Join-Path $IIS_INSTALL_DIR "state"
+$IIS_POOL_ALLOWLIST_PATH = Join-Path $IIS_INSTALL_DIR "pool-allowlist.json"
+$EXPLICIT_IIS_POOL_LIST = $PSBoundParameters.ContainsKey('IISAppPools')
+$IIS_SCRIPT_NAME = "coralogix-iis-instrumentation.ps1"
+$IIS_SCRIPT_PATH = Join-Path $IIS_INSTALL_DIR $IIS_SCRIPT_NAME
+$IIS_POWERSHELL = "${env:SystemRoot}\System32\WindowsPowerShell\v1.0\powershell.exe"
+# The release build embeds the matching helper; local checkouts use the adjacent file.
+$IIS_SCRIPT_BASE64 = '__CORALOGIX_IIS_SCRIPT_BASE64__'
+
 # Global variables
 $script:UserSetMemoryLimit = $false
 $script:UserSetListenInterface = $false
@@ -284,6 +318,11 @@ Options:
                                     (not available with -Supervisor)
     -Supervisor                     Install with OpAMP Supervisor mode
                                     (config is managed by the OpAMP server)
+    -InstrumentIIS                  Configure supported IIS pools and rescan periodically
+                                    (requires -Supervisor)
+    -IISAppPools <names>             Restrict instrumentation to exact IIS pool names
+    -RecycleNewIISPools             Allow recycling newly configured running IIS pools
+    -IISScanIntervalMinutes <n>     Minutes between IIS scans (default: 5)
     -DisablePackageUpgrades         Disable Collector package upgrades in Supervisor mode
     -SupervisorVersion <ver>        Supervisor version (supervisor mode only)
                                     (default: same as -Version)
@@ -648,7 +687,10 @@ function Test-Installed {
 }
 
 function Get-EmptyCollectorConfig {
-    param([switch]$ReportsRawConfig)
+    param(
+        [switch]$ReportsRawConfig,
+        [switch]$IISInstrumentation
+    )
 
     $rawConfigExtension = if ($ReportsRawConfig) {
         "  opamp:`n    reports_raw_config: true`n"
@@ -657,12 +699,37 @@ function Get-EmptyCollectorConfig {
         ""
     }
 
+    $traceReceiver = "nop"
+    $traceExporter = "nop"
+    $iisReceiver = ""
+    $iisExporter = ""
+    if ($IISInstrumentation) {
+        $traceReceiver = "otlp/iis"
+        $traceExporter = "coralogix/iis"
+        $iisReceiver = @'
+
+  otlp/iis:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+'@
+        $iisExporter = @'
+
+  coralogix/iis:
+    domain: ${env:CORALOGIX_DOMAIN}
+    private_key: ${env:CORALOGIX_PRIVATE_KEY}
+    application_name: windows-iis
+    subsystem_name: iis
+    subsystem_name_attributes: [service.name]
+'@
+    }
+
     return @"
 receivers:
-  nop:
+  nop:$iisReceiver
 
 exporters:
-  nop:
+  nop:$iisExporter
 
 extensions:
   health_check:
@@ -677,8 +744,8 @@ service:
       encoding: json
   pipelines:
     traces:
-      receivers: [nop]
-      exporters: [nop]
+      receivers: [$traceReceiver]
+      exporters: [$traceExporter]
     metrics:
       receivers: [nop]
       exporters: [nop]
@@ -686,6 +753,120 @@ service:
       receivers: [nop]
       exporters: [nop]
 "@
+}
+
+function Install-IISInstrumentationFiles {
+    $localScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot $IIS_SCRIPT_NAME }
+    $embeddedScript = $IIS_SCRIPT_BASE64 -notlike '__CORALOGIX_*'
+    if (-not $embeddedScript -and (-not $localScript -or -not (Test-Path -LiteralPath $localScript -PathType Leaf))) {
+        throw "The IIS instrumentation helper is missing. Use the packaged release or place $IIS_SCRIPT_NAME alongside the installer."
+    }
+
+    New-Item -ItemType Directory -Path $IIS_INSTALL_DIR -Force -ErrorAction Stop | Out-Null
+    $staging = Join-Path $IIS_INSTALL_DIR ([guid]::NewGuid().ToString())
+    New-Item -ItemType Directory -Path $staging -ErrorAction Stop | Out-Null
+    try {
+        if (-not (Test-Path -LiteralPath $IIS_INSTRUMENTATION_HOME -PathType Container)) {
+            $zip = Join-Path $staging "instrumentation.zip"
+            $extracted = Join-Path $staging "instrumentation"
+            Invoke-Download -Url "https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/download/v1.20.0/opentelemetry-dotnet-instrumentation-windows.zip" -Destination $zip -ExpectedChecksum "ef0acee7777a86e963ba01a055a4adba9c772adddb13b9781ba0c34fb22b0af5"
+            Expand-Archive -LiteralPath $zip -DestinationPath $extracted -ErrorAction Stop
+            Move-Item -LiteralPath $extracted -Destination $IIS_INSTRUMENTATION_HOME -ErrorAction Stop
+        }
+
+        $stagedScript = Join-Path $staging $IIS_SCRIPT_NAME
+        if ($embeddedScript) {
+            [IO.File]::WriteAllBytes($stagedScript, [Convert]::FromBase64String($IIS_SCRIPT_BASE64))
+        }
+        else {
+            Copy-Item -LiteralPath $localScript -Destination $stagedScript -ErrorAction Stop
+        }
+
+        # Keep the action path stable and replace an installed script atomically.
+        if ([IO.File]::Exists($IIS_SCRIPT_PATH)) {
+            $backup = Join-Path $staging "previous-helper.ps1"
+            [IO.File]::Replace($stagedScript, $IIS_SCRIPT_PATH, $backup)
+        }
+        else {
+            Move-Item -LiteralPath $stagedScript -Destination $IIS_SCRIPT_PATH -ErrorAction Stop
+        }
+        New-Item -ItemType Directory -Path $IIS_STATE_DIR -Force -ErrorAction Stop | Out-Null
+    }
+    finally {
+        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Disable-IISInstrumentationTask {
+    param($Task)
+
+    $Task | Disable-ScheduledTask -ErrorAction Stop | Out-Null
+    $scheduler = New-Object -ComObject Schedule.Service
+    $scheduler.Connect()
+    $registeredTask = $scheduler.GetFolder('\').GetTask($IIS_TASK_NAME)
+    $deadline = (Get-Date).AddMinutes(1)
+    while ($registeredTask.GetInstances(0).Count -gt 0) {
+        if ((Get-Date) -ge $deadline) {
+            throw "IIS reconciliation is still running. The task is disabled; retry once reconciliation finishes."
+        }
+        Start-Sleep -Seconds 1
+    }
+}
+
+function Register-IISInstrumentationTask {
+    param([switch]$RestrictPools)
+    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -InstrumentationHome "{1}" -StateDirectory "{2}"' -f
+        $IIS_SCRIPT_PATH, $IIS_INSTRUMENTATION_HOME, $IIS_STATE_DIR
+    if ($RestrictPools) {
+        $arguments += ' -PoolAllowlistPath "{0}"' -f $IIS_POOL_ALLOWLIST_PATH
+    }
+    if ($RecycleNewIISPools) {
+        $arguments += ' -Recycle'
+    }
+
+    $interval = New-TimeSpan -Minutes $IISScanIntervalMinutes
+    $trigger = New-ScheduledTaskTrigger -Once -At ((Get-Date) + $interval) -RepetitionInterval $interval -ErrorAction Stop
+    $action = New-ScheduledTaskAction -Execute $IIS_POWERSHELL -Argument $arguments -ErrorAction Stop
+    $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest -ErrorAction Stop
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ErrorAction Stop
+    Register-ScheduledTask -TaskName $IIS_TASK_NAME -TaskPath '\' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
+    Start-ScheduledTask -TaskName $IIS_TASK_NAME -TaskPath '\' -ErrorAction Stop
+    Write-Log "Started scheduled task '$IIS_TASK_NAME' (interval: $IISScanIntervalMinutes minutes)"
+}
+
+function Uninstall-IISInstrumentation {
+    $task = Get-ScheduledTask -TaskName $IIS_TASK_NAME -TaskPath '\' -ErrorAction SilentlyContinue
+    if (-not $task -and -not (Test-Path -LiteralPath $IIS_INSTALL_DIR)) {
+        return
+    }
+
+    if (-not [Environment]::Is64BitProcess) {
+        throw "Use 64-bit PowerShell to uninstall IIS instrumentation."
+    }
+
+    if ($task) {
+        Disable-IISInstrumentationTask $task
+    }
+
+    if (Test-Path -LiteralPath $IIS_SCRIPT_PATH -PathType Leaf) {
+        & $IIS_POWERSHELL -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $IIS_SCRIPT_PATH -InstrumentationHome $IIS_INSTRUMENTATION_HOME -StateDirectory $IIS_STATE_DIR -Uninstall
+        if ($LASTEXITCODE -ne 0) {
+            throw "IIS instrumentation cleanup failed (exit code $LASTEXITCODE). The task, files and state have been preserved for retry."
+        }
+    }
+    elseif ($task -or (Test-Path -LiteralPath $IIS_STATE_DIR)) {
+        throw "IIS instrumentation cleanup requires the missing helper at $IIS_SCRIPT_PATH. Restore the matching helper and retry uninstall."
+    }
+
+    if (Test-Path -LiteralPath $IIS_INSTRUMENTATION_HOME) {
+        Remove-Item -LiteralPath $IIS_INSTRUMENTATION_HOME -Recurse -Force -ErrorAction Stop
+    }
+    if ($task) {
+        $task | Unregister-ScheduledTask -Confirm:$false -ErrorAction Stop
+    }
+    if (Test-Path -LiteralPath $IIS_INSTALL_DIR) {
+        Remove-Item -LiteralPath $IIS_INSTALL_DIR -Recurse -Force -ErrorAction Stop
+    }
 }
 
 function New-EmptyConfig {
@@ -1237,7 +1418,7 @@ telemetry:
         $supervisorOpampDefaultConfig | Out-File -FilePath $SUPERVISOR_CONFIG_FILE -Encoding utf8 -Force
     }
     
-    # Write collector config - use base config if provided, otherwise empty config
+    # Custom base configuration takes precedence over generated defaults.
     if ($SupervisorCollectorBaseConfig) {
         Write-Log "Using custom base config from: $SupervisorCollectorBaseConfig"
         Copy-Item -Path $SupervisorCollectorBaseConfig -Destination $SUPERVISOR_COLLECTOR_CONFIG_FILE -Force
@@ -1245,7 +1426,9 @@ telemetry:
     }
     else {
         $reportsRawConfig = [version](Normalize-Version -Version $CollectorVer) -ge [version]"0.161.0"
-        Get-EmptyCollectorConfig -ReportsRawConfig:$reportsRawConfig | Out-File -FilePath $SUPERVISOR_COLLECTOR_CONFIG_FILE -Encoding utf8 -Force
+        $iisEnabled = $InstrumentIIS -or (Get-ScheduledTask -TaskName $IIS_TASK_NAME -TaskPath '\' -ErrorAction SilentlyContinue)
+        Get-EmptyCollectorConfig -ReportsRawConfig:$reportsRawConfig -IISInstrumentation:$iisEnabled |
+            Out-File -FilePath $SUPERVISOR_COLLECTOR_CONFIG_FILE -Encoding utf8 -Force
     }
 
     $serviceDisplayName = "OpenTelemetry OpAMP Supervisor"
@@ -1886,6 +2069,13 @@ function Uninstall-Main {
     
     Test-Administrator
     
+    try {
+        Uninstall-IISInstrumentation
+    }
+    catch {
+        Write-Error "Failed to uninstall IIS instrumentation: $_"
+    }
+
     # Detect if supervisor mode is installed
     $isSupervisor = Test-SupervisorMode
     if ($isSupervisor) {
@@ -1938,6 +2128,20 @@ function Main {
     
     Test-Administrator
     
+    if ($InstrumentIIS -and -not $Supervisor) {
+        Write-Error "-InstrumentIIS requires -Supervisor."
+    }
+    if (-not $InstrumentIIS -and ($EXPLICIT_IIS_POOL_LIST -or $RecycleNewIISPools -or $IISScanIntervalMinutes -ne 5)) {
+        Write-Error "-IISAppPools, -RecycleNewIISPools and -IISScanIntervalMinutes require -InstrumentIIS."
+    }
+    if ($EXPLICIT_IIS_POOL_LIST) {
+        if ($IISAppPools.Count -eq 0 -or @($IISAppPools | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
+            Write-Error "-IISAppPools requires at least one nonblank pool name."
+        }
+        $seenPools = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $IISAppPools = @($IISAppPools | Where-Object { $seenPools.Add($_) })
+    }
+
     if ($Supervisor -and $Config) {
         Write-Error "-Config cannot be used with -Supervisor. Supervisor mode uses default config and receives configuration from the OpAMP server."
     }
@@ -2017,6 +2221,9 @@ function Main {
     
     $arch = Get-Architecture
     Write-Log "Detected architecture: $arch"
+    if ($InstrumentIIS -and ($arch -ne "amd64" -or -not [Environment]::Is64BitProcess)) {
+        Write-Error "-InstrumentIIS requires an x64 Windows host and 64-bit Windows PowerShell."
+    }
     
     # Detect if user explicitly set MemoryLimit or ListenInterface
     if ($PSBoundParameters.ContainsKey('MemoryLimit')) {
@@ -2108,7 +2315,43 @@ function Main {
         Write-Log "Supervisor version: $supervisorVer"
         Write-Log "Collector version: $collectorVer"
         
-        Install-Supervisor -SupervisorVer $supervisorVer -CollectorVer $collectorVer -Arch $arch -MsiPath $SupervisorMsi
+        try {
+            if ($InstrumentIIS) {
+                $existingIISTask = Get-ScheduledTask -TaskName $IIS_TASK_NAME -TaskPath '\' -ErrorAction SilentlyContinue
+                $restrictIISPools = $EXPLICIT_IIS_POOL_LIST -or (Test-Path -LiteralPath $IIS_POOL_ALLOWLIST_PATH) -or
+                    ($existingIISTask.Actions.Arguments -match ' -PoolAllowlistPath ')
+                if ($existingIISTask) {
+                    Disable-IISInstrumentationTask $existingIISTask
+                }
+                Install-IISInstrumentationFiles
+                if ($EXPLICIT_IIS_POOL_LIST) {
+                    $temporary = "$IIS_POOL_ALLOWLIST_PATH.$([guid]::NewGuid().ToString('N')).tmp"
+                    try {
+                        $json = ConvertTo-Json -InputObject $IISAppPools -Compress
+                        [IO.File]::WriteAllText($temporary, $json, [Text.UTF8Encoding]::new($false))
+                        if ([IO.File]::Exists($IIS_POOL_ALLOWLIST_PATH)) {
+                            [IO.File]::Replace($temporary, $IIS_POOL_ALLOWLIST_PATH, [NullString]::Value)
+                        }
+                        else {
+                            [IO.File]::Move($temporary, $IIS_POOL_ALLOWLIST_PATH)
+                        }
+                    }
+                    finally {
+                        [IO.File]::Delete($temporary)
+                    }
+                }
+                elseif ($restrictIISPools -and -not (Test-Path -LiteralPath $IIS_POOL_ALLOWLIST_PATH -PathType Leaf)) {
+                    throw "The configured IIS pool allowlist is missing. Rerun with -IISAppPools to restore it."
+                }
+            }
+            Install-Supervisor -SupervisorVer $supervisorVer -CollectorVer $collectorVer -Arch $arch -MsiPath $SupervisorMsi
+            if ($InstrumentIIS) {
+                Register-IISInstrumentationTask -RestrictPools:$restrictIISPools
+            }
+        }
+        catch {
+            Write-Error "Supervisor installation failed: $_"
+        }
         
         $baseConfigInfo = if ($SupervisorCollectorBaseConfig) {
             "`nCustom Base Config:`n  Source: $SupervisorCollectorBaseConfig`n  Installed: $SUPERVISOR_COLLECTOR_CONFIG_FILE`n  The base config is merged with remote configuration from Fleet Manager.`n"
