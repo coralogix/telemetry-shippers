@@ -2,6 +2,10 @@
 
 ## OpenTelemetry-Integration
 
+### v0.0.418 / 2026-12-30
+
+- [Chore] Bump the coralogix-operator subchart from 2.28.0 to 2.29.0 ([release notes](https://github.com/coralogix/coralogix-operator/releases/tag/v2.29.0)).
+
 ### v0.0.417 / 2026-12-28
 
 - [Breaking] Remove the deprecated `coralogix-ebpf-profiler` subchart. Setting `coralogix-ebpf-profiler.enabled: true` fails the install; use `opentelemetry-ebpf-profiler` instead. See UPGRADING.md.
